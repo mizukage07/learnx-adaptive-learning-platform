@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { FlipCard } from "@/components/ui/flip-card";
 import { BookOpen, Upload, Library, BarChart3, Settings, Plus, Edit, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -118,43 +119,18 @@ const Flashcards = () => {
               </Button>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-8 max-w-2xl mx-auto">
               {flashcards.map((flashcard) => (
-                <Card key={flashcard.id} className="p-6 bg-card border-border hover:shadow-lg transition-shadow">
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-start">
-                      <Badge className={getDifficultyColor(flashcard.difficulty)}>
-                        {flashcard.difficulty}
-                      </Badge>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteFlashcard(flashcard.id)}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold text-foreground mb-1 capitalize">{flashcard.subject}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Created {new Date(flashcard.createdAt).toLocaleDateString()}
-                      </p>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div>
-                        <p className="text-sm font-medium text-foreground mb-1">Question:</p>
-                        <p className="text-sm text-muted-foreground line-clamp-3">{flashcard.question}</p>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-foreground mb-1">Answer:</p>
-                        <p className="text-sm text-muted-foreground line-clamp-3">{flashcard.answer}</p>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
+                <FlipCard
+                  key={flashcard.id}
+                  question={flashcard.question}
+                  answer={flashcard.answer}
+                  subject={flashcard.subject}
+                  onSubmitAnswer={(userAnswer) => {
+                    console.log("User answered:", userAnswer);
+                    // TODO: Implement difficulty tracking logic
+                  }}
+                />
               ))}
             </div>
           )}
