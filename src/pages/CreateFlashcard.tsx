@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +8,7 @@ import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus } fr
 import { cn } from "@/lib/utils";
 
 const CreateFlashcard = () => {
+  const navigate = useNavigate();
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>("Easy");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -39,7 +41,10 @@ const CreateFlashcard = () => {
     <div className="min-h-screen bg-background flex">
       {/* Sidebar */}
       <div className="w-64 bg-sidebar border-r border-sidebar-border p-4">
-        <div className="flex items-center space-x-2 mb-8">
+        <div 
+          className="flex items-center space-x-2 mb-8 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+          onClick={() => navigate("/")}
+        >
           <div className="w-8 h-8 bg-gradient-to-r from-brand-purple to-brand-pink rounded-lg flex items-center justify-center">
             <span className="text-white font-bold text-sm">FL</span>
           </div>
