@@ -16,16 +16,25 @@ export type Database = {
     Tables: {
       Cards: {
         Row: {
+          answer: string | null
           created_at: string
           id: number
+          question: string | null
+          subject: string | null
         }
         Insert: {
+          answer?: string | null
           created_at?: string
           id?: number
+          question?: string | null
+          subject?: string | null
         }
         Update: {
+          answer?: string | null
           created_at?: string
           id?: number
+          question?: string | null
+          subject?: string | null
         }
         Relationships: []
       }
