@@ -19,6 +19,7 @@ interface Flashcard {
 const Flashcards = () => {
   const navigate = useNavigate();
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  const [currentCardIndex, setCurrentCardIndex] = useState(0);
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards", active: true },
@@ -40,6 +41,18 @@ const Flashcards = () => {
     const updatedFlashcards = flashcards.filter(card => card.id !== id);
     setFlashcards(updatedFlashcards);
     localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
+    // Reset to first card if current card was deleted
+    if (currentCardIndex >= updatedFlashcards.length) {
+      setCurrentCardIndex(Math.max(0, updatedFlashcards.length - 1));
+    }
+  };
+
+  const goToNextCard = () => {
+    setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
+  };
+
+  const goToPreviousCard = () => {
+    setCurrentCardIndex((prev) => (prev - 1 + flashcards.length) % flashcards.length);
   };
 
   const getDifficultyColor = (difficulty: string) => {
@@ -119,19 +132,46 @@ const Flashcards = () => {
               </Button>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-8 max-w-2xl mx-auto">
-              {flashcards.map((flashcard) => (
+            <div className="space-y-6">
+              {/* Card counter */}
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">
+                  Card {currentCardIndex + 1} of {flashcards.length}
+                </p>
+              </div>
+
+              {/* Current flashcard */}
+              <div className="max-w-2xl mx-auto">
                 <FlipCard
-                  key={flashcard.id}
-                  question={flashcard.question}
-                  answer={flashcard.answer}
-                  subject={flashcard.subject}
+                  key={flashcards[currentCardIndex].id}
+                  question={flashcards[currentCardIndex].question}
+                  answer={flashcards[currentCardIndex].answer}
+                  subject={flashcards[currentCardIndex].subject}
                   onSubmitAnswer={(userAnswer) => {
                     console.log("User answered:", userAnswer);
                     // TODO: Implement difficulty tracking logic
                   }}
+                  onNextCard={goToNextCard}
                 />
-              ))}
+              </div>
+
+              {/* Navigation buttons */}
+              <div className="flex justify-center gap-4">
+                <Button
+                  variant="outline"
+                  onClick={goToPreviousCard}
+                  disabled={flashcards.length <= 1}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={goToNextCard}
+                  disabled={flashcards.length <= 1}
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           )}
         </div>

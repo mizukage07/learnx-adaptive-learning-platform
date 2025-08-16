@@ -9,13 +9,15 @@ interface FlipCardProps {
   answer: string;
   subject: string;
   onSubmitAnswer: (userAnswer: string) => void;
+  onNextCard: () => void;
 }
 
 export const FlipCard: React.FC<FlipCardProps> = ({ 
   question, 
   answer, 
   subject, 
-  onSubmitAnswer 
+  onSubmitAnswer,
+  onNextCard
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [userAnswer, setUserAnswer] = useState("");
@@ -101,6 +103,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                 </Button>
                 <Button 
                   variant="default"
+                  onClick={onNextCard}
                   className="flex-1 bg-primary hover:bg-primary/90"
                 >
                   Next Card
