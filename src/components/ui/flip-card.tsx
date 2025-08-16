@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Edit, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ interface FlipCardProps {
   onNextCard: () => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onDifficultyChange?: (id: string, difficulty: string) => void;
 }
 
 export const FlipCard: React.FC<FlipCardProps> = ({ 
@@ -29,7 +31,8 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   onSubmitAnswer,
   onNextCard,
   onEdit,
-  onDelete
+  onDelete,
+  onDifficultyChange
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [userAnswer, setUserAnswer] = useState("");
@@ -117,6 +120,27 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                 <p className="text-sm text-muted-foreground mb-1">Your Answer:</p>
                 <p className="text-foreground">{userAnswer}</p>
               </div>
+              
+              {onDifficultyChange && (
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-2 block">
+                    Difficulty Level:
+                  </label>
+                  <Select 
+                    value={difficulty} 
+                    onValueChange={(value) => onDifficultyChange(flashcardId, value)}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select difficulty" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Easy">Easy</SelectItem>
+                      <SelectItem value="Medium">Medium</SelectItem>
+                      <SelectItem value="Hard">Hard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               
               <div className="flex gap-2">
                 <Button 
