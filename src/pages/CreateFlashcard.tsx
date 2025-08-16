@@ -33,8 +33,24 @@ const CreateFlashcard = () => {
   };
 
   const handleSaveFlashcard = () => {
-    // Implement save functionality
-    console.log("Saving flashcard:", { subject, question, answer, difficulty: selectedDifficulty });
+    if (!question.trim() || !answer.trim()) return;
+    
+    const newFlashcard = {
+      id: Date.now().toString(),
+      subject: subject || "Other",
+      question: question.trim(),
+      answer: answer.trim(),
+      difficulty: selectedDifficulty,
+      createdAt: new Date().toISOString(),
+    };
+
+    const existingFlashcards = JSON.parse(localStorage.getItem("flashcards") || "[]");
+    const updatedFlashcards = [...existingFlashcards, newFlashcard];
+    localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
+
+    // Clear form and navigate to flashcards page
+    handleClearAll();
+    navigate("/flashcards");
   };
 
   return (
