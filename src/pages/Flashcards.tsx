@@ -106,6 +106,14 @@ const Flashcards = () => {
     );
   };
 
+  const handleDifficultyChange = (id: string, newDifficulty: string) => {
+    const updatedFlashcards = flashcards.map(card => 
+      card.id === id ? { ...card, difficulty: newDifficulty } : card
+    );
+    setFlashcards(updatedFlashcards);
+    localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
+  };
+
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty.toLowerCase()) {
       case "easy":
@@ -283,6 +291,7 @@ const Flashcards = () => {
                   onNextCard={goToNextCard}
                   onEdit={handleEditFlashcard}
                   onDelete={handleDeleteFlashcard}
+                  onDifficultyChange={handleDifficultyChange}
                 />
               </div>
 
