@@ -47,6 +47,10 @@ const Flashcards = () => {
     }
   };
 
+  const handleEditFlashcard = (id: string) => {
+    navigate(`/create-flashcard?edit=${id}`);
+  };
+
   const goToNextCard = () => {
     setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
   };
@@ -147,11 +151,14 @@ const Flashcards = () => {
                   question={flashcards[currentCardIndex].question}
                   answer={flashcards[currentCardIndex].answer}
                   subject={flashcards[currentCardIndex].subject}
+                  flashcardId={flashcards[currentCardIndex].id}
                   onSubmitAnswer={(userAnswer) => {
                     console.log("User answered:", userAnswer);
                     // TODO: Implement difficulty tracking logic
                   }}
                   onNextCard={goToNextCard}
+                  onEdit={handleEditFlashcard}
+                  onDelete={handleDeleteFlashcard}
                 />
               </div>
 
