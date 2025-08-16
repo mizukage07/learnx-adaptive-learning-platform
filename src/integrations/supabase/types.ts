@@ -17,6 +17,7 @@ export type Database = {
       Cards: {
         Row: {
           answer: string | null
+          course: string | null
           created_at: string
           id: number
           question: string | null
@@ -24,6 +25,7 @@ export type Database = {
         }
         Insert: {
           answer?: string | null
+          course?: string | null
           created_at?: string
           id?: number
           question?: string | null
@@ -31,6 +33,7 @@ export type Database = {
         }
         Update: {
           answer?: string | null
+          course?: string | null
           created_at?: string
           id?: number
           question?: string | null

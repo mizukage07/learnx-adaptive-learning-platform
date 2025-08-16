@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface Flashcard {
   id: string;
   subject: string;
+  course?: string;
   question: string;
   answer: string;
   difficulty: string;
@@ -151,6 +152,8 @@ const Flashcards = () => {
                   question={flashcards[currentCardIndex].question}
                   answer={flashcards[currentCardIndex].answer}
                   subject={flashcards[currentCardIndex].subject}
+                  course={flashcards[currentCardIndex].course}
+                  difficulty={flashcards[currentCardIndex].difficulty}
                   flashcardId={flashcards[currentCardIndex].id}
                   onSubmitAnswer={(userAnswer) => {
                     console.log("User answered:", userAnswer);

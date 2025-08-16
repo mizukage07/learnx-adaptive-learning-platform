@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Edit, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +10,8 @@ interface FlipCardProps {
   question: string;
   answer: string;
   subject: string;
+  course?: string;
+  difficulty?: string;
   flashcardId: string;
   onSubmitAnswer: (userAnswer: string) => void;
   onNextCard: () => void;
@@ -20,6 +23,8 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   question, 
   answer, 
   subject, 
+  course,
+  difficulty = "Medium",
   flashcardId,
   onSubmitAnswer,
   onNextCard,
@@ -50,9 +55,17 @@ export const FlipCard: React.FC<FlipCardProps> = ({
         <Card className="flip-card-front absolute w-full h-full p-8 flex flex-col justify-between">
           <div className="space-y-6">
             <div className="text-center">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {subject}
-              </h3>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
+                  {subject}
+                </h3>
+                {course && (
+                  <>
+                    <span className="text-muted-foreground">•</span>
+                    <span className="text-sm text-muted-foreground">{course}</span>
+                  </>
+                )}
+              </div>
               <h2 className="text-xl font-semibold text-foreground">
                 {question}
               </h2>
@@ -86,9 +99,14 @@ export const FlipCard: React.FC<FlipCardProps> = ({
         <Card className="flip-card-back absolute w-full h-full p-8 flex flex-col justify-between">
           <div className="space-y-6">
             <div className="text-center">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                Correct Answer
-              </h3>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
+                  Correct Answer
+                </h3>
+                <Badge variant={difficulty === "Easy" ? "secondary" : difficulty === "Hard" ? "destructive" : "default"}>
+                  {difficulty}
+                </Badge>
+              </div>
               <h2 className="text-xl font-semibold text-foreground mb-4">
                 {answer}
               </h2>

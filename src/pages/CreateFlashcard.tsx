@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus } from "lucide-react";
@@ -9,12 +10,23 @@ import { cn } from "@/lib/utils";
 
 const CreateFlashcard = () => {
   const navigate = useNavigate();
-  const [selectedDifficulty, setSelectedDifficulty] = useState<string>("Easy");
+  const [course, setCourse] = useState("");
+  const [customCourse, setCustomCourse] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [subject, setSubject] = useState("");
 
-  const difficultyLevels = ["Easy", "Medium", "Hard"];
+  // Course options based on subject
+  const getCourseOptions = (subject: string) => {
+    const courseMap: Record<string, string[]> = {
+      mathematics: ["Algebra", "Calculus", "Geometry", "Statistics", "Trigonometry"],
+      science: ["Biology", "Chemistry", "Physics", "Earth Science", "Astronomy"],
+      history: ["World History", "US History", "Ancient History", "Modern History", "European History"],
+      language: ["English", "Spanish", "French", "German", "Mandarin"],
+      other: ["General Studies", "Test Prep", "Miscellaneous"]
+    };
+    return courseMap[subject] || [];
+  };
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards" },
@@ -29,7 +41,8 @@ const CreateFlashcard = () => {
     setQuestion("");
     setAnswer("");
     setSubject("");
-    setSelectedDifficulty("Easy");
+    setCourse("");
+    setCustomCourse("");
   };
 
   const handleSaveFlashcard = () => {
@@ -38,9 +51,10 @@ const CreateFlashcard = () => {
     const newFlashcard = {
       id: Date.now().toString(),
       subject: subject || "Other",
+      course: course === "custom" ? customCourse : (course || "General"),
       question: question.trim(),
       answer: answer.trim(),
-      difficulty: selectedDifficulty,
+      difficulty: "Medium", // Default difficulty
       createdAt: new Date().toISOString(),
     };
 
@@ -97,11 +111,15 @@ const CreateFlashcard = () => {
           {/* Flashcard Creation Form */}
           <Card className="p-6 bg-card border-border">
             <div className="space-y-6">
-              {/* Subject and Difficulty */}
+              {/* Subject and Course */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-foreground">Subject</label>
-                  <Select value={subject} onValueChange={setSubject}>
+                  <Select value={subject} onValueChange={(value) => {
+                    setSubject(value);
+                    setCourse(""); // Reset course when subject changes
+                    setCustomCourse(""); // Reset custom course too
+                  }}>
                     <SelectTrigger className="bg-input border-border">
                       <SelectValue placeholder="Select a subject" />
                     </SelectTrigger>
@@ -116,24 +134,28 @@ const CreateFlashcard = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground">Difficulty Level</label>
-                  <div className="flex space-x-2">
-                    {difficultyLevels.map((level) => (
-                      <Button
-                        key={level}
-                        variant={selectedDifficulty === level ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedDifficulty(level)}
-                        className={cn(
-                          selectedDifficulty === level
-                            ? "bg-brand-purple hover:bg-brand-purple/90 text-white"
-                            : "border-border hover:bg-accent"
-                        )}
-                      >
-                        {level}
-                      </Button>
-                    ))}
-                  </div>
+                  <label className="text-sm font-medium text-foreground">Course</label>
+                  <Select value={course} onValueChange={setCourse}>
+                    <SelectTrigger className="bg-input border-border">
+                      <SelectValue placeholder={subject ? "Select a course" : "Select subject first"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getCourseOptions(subject).map((courseOption) => (
+                        <SelectItem key={courseOption} value={courseOption}>
+                          {courseOption}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="custom">Other (Type your own)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {course === "custom" && (
+                    <Input
+                      placeholder="Enter custom course name..."
+                      value={customCourse}
+                      onChange={(e) => setCustomCourse(e.target.value)}
+                      className="mt-2 bg-input border-border"
+                    />
+                  )}
                 </div>
               </div>
 
