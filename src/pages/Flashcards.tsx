@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { FlipCard } from "@/components/ui/flip-card";
-import { BookOpen, Upload, Library, BarChart3, Settings, Plus, Edit, Trash2 } from "lucide-react";
+import { BookOpen, Upload, Library, BarChart3, Settings, Plus, Edit, Trash2, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Flashcard {
@@ -21,6 +22,8 @@ const Flashcards = () => {
   const navigate = useNavigate();
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
+  const [selectedSubject, setSelectedSubject] = useState<string>("all");
+  const [selectedCourse, setSelectedCourse] = useState<string>("all");
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards", active: true },
@@ -31,20 +34,59 @@ const Flashcards = () => {
     { icon: Settings, label: "Settings", href: "/settings" },
   ];
 
+  // Get unique subjects and courses from flashcards
+  const uniqueSubjects = useMemo(() => {
+    const subjects = Array.from(new Set(flashcards.map(card => card.subject)));
+    return subjects.sort();
+  }, [flashcards]);
+
+  const uniqueCourses = useMemo(() => {
+    const filteredFlashcards = selectedSubject === "all" 
+      ? flashcards 
+      : flashcards.filter(card => card.subject === selectedSubject);
+    const courses = Array.from(new Set(filteredFlashcards.map(card => card.course).filter(Boolean)));
+    return courses.sort();
+  }, [flashcards, selectedSubject]);
+
+  // Filter flashcards based on selected subject and course
+  const filteredFlashcards = useMemo(() => {
+    return flashcards.filter(card => {
+      const subjectMatch = selectedSubject === "all" || card.subject === selectedSubject;
+      const courseMatch = selectedCourse === "all" || card.course === selectedCourse;
+      return subjectMatch && courseMatch;
+    });
+  }, [flashcards, selectedSubject, selectedCourse]);
+
+  // Reset current card index when filters change
   useEffect(() => {
-    const savedFlashcards = localStorage.getItem("flashcards");
-    if (savedFlashcards) {
-      setFlashcards(JSON.parse(savedFlashcards));
+    setCurrentCardIndex(0);
+  }, [selectedSubject, selectedCourse]);
+
+  // Reset course filter when subject filter changes
+  useEffect(() => {
+    if (selectedSubject !== "all") {
+      setSelectedCourse("all");
     }
+  }, [selectedSubject]);
+
+  useEffect(() => {
+    const storedFlashcards = JSON.parse(localStorage.getItem("flashcards") || "[]");
+    setFlashcards(storedFlashcards);
   }, []);
+
+  const clearFilters = () => {
+    setSelectedSubject("all");
+    setSelectedCourse("all");
+  };
 
   const handleDeleteFlashcard = (id: string) => {
     const updatedFlashcards = flashcards.filter(card => card.id !== id);
     setFlashcards(updatedFlashcards);
     localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
-    // Reset to first card if current card was deleted
-    if (currentCardIndex >= updatedFlashcards.length) {
-      setCurrentCardIndex(Math.max(0, updatedFlashcards.length - 1));
+    
+    // Adjust current index if necessary
+    if (currentCardIndex >= filteredFlashcards.length - 1) {
+      setCurrentCardIndex(Math.max(0, filteredFlashcards.length - 2));
     }
   };
 
@@ -53,11 +95,15 @@ const Flashcards = () => {
   };
 
   const goToNextCard = () => {
-    setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
+    setCurrentCardIndex((prevIndex) => 
+      prevIndex < filteredFlashcards.length - 1 ? prevIndex + 1 : 0
+    );
   };
 
   const goToPreviousCard = () => {
-    setCurrentCardIndex((prev) => (prev - 1 + flashcards.length) % flashcards.length);
+    setCurrentCardIndex((prevIndex) => 
+      prevIndex > 0 ? prevIndex - 1 : filteredFlashcards.length - 1
+    );
   };
 
   const getDifficultyColor = (difficulty: string) => {
@@ -109,52 +155,127 @@ const Flashcards = () => {
       {/* Main Content */}
       <div className="flex-1 p-8">
         <div className="max-w-6xl mx-auto space-y-8">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground mb-2">My Flashcards</h1>
-              <p className="text-muted-foreground">Review and manage your study cards</p>
-            </div>
-            <Button
-              onClick={() => navigate("/create-flashcard")}
-              className="bg-brand-purple hover:bg-brand-purple/90 text-white"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create New
-            </Button>
+          <div>
+            <h1 className="text-3xl font-bold text-foreground mb-2">Flashcards</h1>
+            <p className="text-muted-foreground">Review your flashcards and test your knowledge</p>
           </div>
 
-          {flashcards.length === 0 ? (
-            <Card className="p-12 text-center bg-card border-border">
-              <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-foreground mb-2">No flashcards yet</h3>
-              <p className="text-muted-foreground mb-6">Create your first flashcard to start studying</p>
-              <Button
-                onClick={() => navigate("/create-flashcard")}
-                className="bg-brand-purple hover:bg-brand-purple/90 text-white"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Create Flashcard
-              </Button>
+          {/* Filter Menu */}
+          {flashcards.length > 0 && (
+            <Card className="p-4 bg-card border-border">
+              <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Filter className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium text-foreground">Filter by:</span>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Subject:</span>
+                  <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+                    <SelectTrigger className="w-40 bg-input border-border">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Subjects</SelectItem>
+                      {uniqueSubjects.map((subject) => (
+                        <SelectItem key={subject} value={subject}>
+                          {subject.charAt(0).toUpperCase() + subject.slice(1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Course:</span>
+                  <Select 
+                    value={selectedCourse} 
+                    onValueChange={setSelectedCourse}
+                    disabled={selectedSubject === "all"}
+                  >
+                    <SelectTrigger className="w-40 bg-input border-border">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Courses</SelectItem>
+                      {uniqueCourses.map((course) => (
+                        <SelectItem key={course} value={course}>
+                          {course}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {(selectedSubject !== "all" || selectedCourse !== "all") && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={clearFilters}
+                    className="border-border hover:bg-accent"
+                  >
+                    <X className="h-3 w-3 mr-1" />
+                    Clear Filters
+                  </Button>
+                )}
+
+                <div className="ml-auto text-sm text-muted-foreground">
+                  Showing {filteredFlashcards.length} of {flashcards.length} cards
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {filteredFlashcards.length === 0 ? (
+            <Card className="p-8 text-center bg-card border-border">
+              <h2 className="text-xl font-semibold text-foreground mb-2">
+                {flashcards.length === 0 ? "No flashcards yet" : "No flashcards match your filters"}
+              </h2>
+              <p className="text-muted-foreground mb-6">
+                {flashcards.length === 0 
+                  ? "Create your first flashcard to start studying" 
+                  : "Try adjusting your filters or create new flashcards"
+                }
+              </p>
+              <div className="flex justify-center gap-4">
+                <Button
+                  onClick={() => navigate("/create-flashcard")}
+                  className="bg-brand-purple hover:bg-brand-purple/90 text-white"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Flashcard
+                </Button>
+                {flashcards.length > 0 && (
+                  <Button
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="border-border hover:bg-accent"
+                  >
+                    <X className="h-4 w-4 mr-2" />
+                    Clear Filters
+                  </Button>
+                )}
+              </div>
             </Card>
           ) : (
             <div className="space-y-6">
               {/* Card counter */}
               <div className="text-center">
                 <p className="text-sm text-muted-foreground">
-                  Card {currentCardIndex + 1} of {flashcards.length}
+                  Card {currentCardIndex + 1} of {filteredFlashcards.length}
                 </p>
               </div>
 
               {/* Current flashcard */}
               <div className="max-w-2xl mx-auto">
                 <FlipCard
-                  key={flashcards[currentCardIndex].id}
-                  question={flashcards[currentCardIndex].question}
-                  answer={flashcards[currentCardIndex].answer}
-                  subject={flashcards[currentCardIndex].subject}
-                  course={flashcards[currentCardIndex].course}
-                  difficulty={flashcards[currentCardIndex].difficulty}
-                  flashcardId={flashcards[currentCardIndex].id}
+                  key={filteredFlashcards[currentCardIndex].id}
+                  question={filteredFlashcards[currentCardIndex].question}
+                  answer={filteredFlashcards[currentCardIndex].answer}
+                  subject={filteredFlashcards[currentCardIndex].subject}
+                  course={filteredFlashcards[currentCardIndex].course}
+                  difficulty={filteredFlashcards[currentCardIndex].difficulty}
+                  flashcardId={filteredFlashcards[currentCardIndex].id}
                   onSubmitAnswer={(userAnswer) => {
                     console.log("User answered:", userAnswer);
                     // TODO: Implement difficulty tracking logic
@@ -170,14 +291,14 @@ const Flashcards = () => {
                 <Button
                   variant="outline"
                   onClick={goToPreviousCard}
-                  disabled={flashcards.length <= 1}
+                  disabled={filteredFlashcards.length <= 1}
                 >
                   Previous
                 </Button>
                 <Button
                   variant="outline"
                   onClick={goToNextCard}
-                  disabled={flashcards.length <= 1}
+                  disabled={filteredFlashcards.length <= 1}
                 >
                   Next
                 </Button>
