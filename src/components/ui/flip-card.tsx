@@ -116,25 +116,24 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                   Next Card
                 </Button>
               </div>
-              
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline"
-                  onClick={() => onEdit(flashcardId)}
-                  className="flex-1"
-                >
-                  <Edit className="h-4 w-4 mr-1" />
-                  Edit
-                </Button>
-                <Button 
-                  variant="destructive"
-                  onClick={() => onDelete(flashcardId)}
-                  className="flex-1"
-                >
-                  <Trash2 className="h-4 w-4 mr-1" />
-                  Delete
-                </Button>
-              </div>
+            </div>
+            
+            {/* Edit and Delete buttons positioned at bottom left */}
+            <div className="absolute bottom-4 left-4 flex gap-1">
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={() => onEdit(flashcardId)}
+              >
+                <Edit className="h-3 w-3" />
+              </Button>
+              <Button 
+                variant="destructive"
+                size="sm"
+                onClick={() => onDelete(flashcardId)}
+              >
+                <Trash2 className="h-3 w-3" />
+              </Button>
             </div>
           </div>
         </Card>
