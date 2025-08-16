@@ -1,7 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function HeroSection() {
+  const navigate = useNavigate();
+
+  const handleStartLearning = () => {
+    navigate("/create-flashcard");
+  };
+
   return (
     <section className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -31,6 +38,7 @@ export function HeroSection() {
         <div className="pt-4">
           <Button 
             size="lg" 
+            onClick={handleStartLearning}
             className="bg-gradient-to-r from-brand-purple to-brand-pink hover:from-brand-purple/90 hover:to-brand-pink/90 text-white px-8 py-4 text-lg font-semibold rounded-full transition-all duration-200 hover:scale-105 shadow-lg hover:shadow-xl"
           >
             Start Learning
