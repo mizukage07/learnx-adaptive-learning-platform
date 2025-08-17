@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { FlipCard } from "@/components/ui/flip-card";
 import { BookOpen, Upload, Library, BarChart3, Settings, Plus, Edit, Trash2, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/components/ui/use-toast";
 
 interface Flashcard {
   id: string;
@@ -15,15 +17,17 @@ interface Flashcard {
   question: string;
   answer: string;
   difficulty: string;
-  createdAt: string;
+  created_at: string;
 }
 
 const Flashcards = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [selectedSubject, setSelectedSubject] = useState<string>("all");
   const [selectedCourse, setSelectedCourse] = useState<string>("all");
+  const [isLoading, setIsLoading] = useState(true);
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards", active: true },
@@ -70,23 +74,88 @@ const Flashcards = () => {
   }, [selectedSubject]);
 
   useEffect(() => {
-    const storedFlashcards = JSON.parse(localStorage.getItem("flashcards") || "[]");
-    setFlashcards(storedFlashcards);
-  }, []);
+    const fetchFlashcards = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('Cards')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Error fetching flashcards:', error);
+          toast({
+            title: "Error",
+            description: "Failed to load flashcards. Please try again.",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        // Transform the data to match our interface
+        const transformedData = (data || []).map(card => ({
+          ...card,
+          id: card.id.toString(),
+          difficulty: "Medium", // Default since it's not in the database yet
+          created_at: card.created_at
+        }));
+
+        setFlashcards(transformedData);
+      } catch (error) {
+        console.error('Error fetching flashcards:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load flashcards. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchFlashcards();
+  }, [toast]);
 
   const clearFilters = () => {
     setSelectedSubject("all");
     setSelectedCourse("all");
   };
 
-  const handleDeleteFlashcard = (id: string) => {
-    const updatedFlashcards = flashcards.filter(card => card.id !== id);
-    setFlashcards(updatedFlashcards);
-    localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
-    
-    // Adjust current index if necessary
-    if (currentCardIndex >= filteredFlashcards.length - 1) {
-      setCurrentCardIndex(Math.max(0, filteredFlashcards.length - 2));
+  const handleDeleteFlashcard = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('Cards')
+        .delete()
+        .eq('id', parseInt(id));
+
+      if (error) {
+        console.error('Error deleting flashcard:', error);
+        toast({
+          title: "Error",
+          description: "Failed to delete flashcard. Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const updatedFlashcards = flashcards.filter(card => card.id !== id);
+      setFlashcards(updatedFlashcards);
+      
+      toast({
+        title: "Success",
+        description: "Flashcard deleted successfully!",
+      });
+
+      // Adjust current index if necessary
+      if (currentCardIndex >= filteredFlashcards.length - 1) {
+        setCurrentCardIndex(Math.max(0, filteredFlashcards.length - 2));
+      }
+    } catch (error) {
+      console.error('Error deleting flashcard:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete flashcard. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -106,12 +175,17 @@ const Flashcards = () => {
     );
   };
 
-  const handleDifficultyChange = (id: string, newDifficulty: string) => {
+  const handleDifficultyChange = async (id: string, newDifficulty: string) => {
+    // For now, just update local state since difficulty isn't in the database yet
     const updatedFlashcards = flashcards.map(card => 
       card.id === id ? { ...card, difficulty: newDifficulty } : card
     );
     setFlashcards(updatedFlashcards);
-    localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
+    
+    toast({
+      title: "Difficulty Updated",
+      description: "Difficulty level has been updated locally.",
+    });
   };
 
   const getDifficultyColor = (difficulty: string) => {
@@ -234,7 +308,11 @@ const Flashcards = () => {
             </Card>
           )}
 
-          {filteredFlashcards.length === 0 ? (
+          {isLoading ? (
+            <Card className="p-8 text-center bg-card border-border">
+              <p className="text-muted-foreground">Loading flashcards...</p>
+            </Card>
+          ) : filteredFlashcards.length === 0 ? (
             <Card className="p-8 text-center bg-card border-border">
               <h2 className="text-xl font-semibold text-foreground mb-2">
                 {flashcards.length === 0 ? "No flashcards yet" : "No flashcards match your filters"}
