@@ -7,14 +7,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/components/ui/use-toast";
 
 const CreateFlashcard = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [course, setCourse] = useState("");
   const [customCourse, setCustomCourse] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [subject, setSubject] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   // Course options based on subject
   const getCourseOptions = (subject: string) => {
@@ -45,26 +49,51 @@ const CreateFlashcard = () => {
     setCustomCourse("");
   };
 
-  const handleSaveFlashcard = () => {
+  const handleSaveFlashcard = async () => {
     if (!question.trim() || !answer.trim()) return;
     
-    const newFlashcard = {
-      id: Date.now().toString(),
-      subject: subject || "Other",
-      course: course === "custom" ? customCourse : (course || "General"),
-      question: question.trim(),
-      answer: answer.trim(),
-      difficulty: "Medium", // Default difficulty
-      createdAt: new Date().toISOString(),
-    };
+    setIsLoading(true);
+    
+    try {
+      const { error } = await supabase
+        .from('Cards')
+        .insert([
+          {
+            subject: subject || "Other",
+            course: course === "custom" ? customCourse : (course || "General"),
+            question: question.trim(),
+            answer: answer.trim(),
+          }
+        ]);
 
-    const existingFlashcards = JSON.parse(localStorage.getItem("flashcards") || "[]");
-    const updatedFlashcards = [...existingFlashcards, newFlashcard];
-    localStorage.setItem("flashcards", JSON.stringify(updatedFlashcards));
+      if (error) {
+        console.error('Error saving flashcard:', error);
+        toast({
+          title: "Error",
+          description: "Failed to save flashcard. Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    // Clear form and navigate to flashcards page
-    handleClearAll();
-    navigate("/flashcards");
+      toast({
+        title: "Success",
+        description: "Flashcard saved successfully!",
+      });
+
+      // Clear form and navigate to flashcards page
+      handleClearAll();
+      navigate("/flashcards");
+    } catch (error) {
+      console.error('Error saving flashcard:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save flashcard. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -197,11 +226,11 @@ const CreateFlashcard = () => {
                 </Button>
                 <Button
                   onClick={handleSaveFlashcard}
-                  disabled={!question.trim() || !answer.trim()}
+                  disabled={!question.trim() || !answer.trim() || isLoading}
                   className="bg-brand-purple hover:bg-brand-purple/90 text-white"
                 >
                   <Save className="h-4 w-4 mr-2" />
-                  Save Flashcard
+                  {isLoading ? "Saving..." : "Save Flashcard"}
                 </Button>
               </div>
             </div>
