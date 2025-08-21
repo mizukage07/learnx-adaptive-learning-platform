@@ -30,8 +30,8 @@ const Library = () => {
   const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState("");
-  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState("all");
+  const [selectedCourse, setSelectedCourse] = useState("all");
 
   useEffect(() => {
     fetchMaterials();
@@ -83,11 +83,11 @@ const Library = () => {
       );
     }
 
-    if (selectedSubject) {
+    if (selectedSubject && selectedSubject !== "all") {
       filtered = filtered.filter(material => material.subject === selectedSubject);
     }
 
-    if (selectedCourse) {
+    if (selectedCourse && selectedCourse !== "all") {
       filtered = filtered.filter(material => material.course === selectedCourse);
     }
 
@@ -158,7 +158,7 @@ const Library = () => {
   };
 
   const getUniqueCourses = () => {
-    const filteredBySubject = selectedSubject 
+    const filteredBySubject = selectedSubject && selectedSubject !== "all"
       ? materials.filter(m => m.subject === selectedSubject)
       : materials;
     return [...new Set(filteredBySubject.map(m => m.course).filter(Boolean))];
@@ -208,7 +208,7 @@ const Library = () => {
                 <SelectValue placeholder="All subjects" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All subjects</SelectItem>
+                <SelectItem value="all">All subjects</SelectItem>
                 {getUniqueSubjects().map(subject => (
                   <SelectItem key={subject} value={subject}>
                     {subject}
@@ -221,7 +221,7 @@ const Library = () => {
                 <SelectValue placeholder="All courses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All courses</SelectItem>
+                <SelectItem value="all">All courses</SelectItem>
                 {getUniqueCourses().map(course => (
                   <SelectItem key={course} value={course}>
                     {course}
@@ -233,8 +233,8 @@ const Library = () => {
               variant="outline" 
               onClick={() => {
                 setSearchTerm("");
-                setSelectedSubject("");
-                setSelectedCourse("");
+                setSelectedSubject("all");
+                setSelectedCourse("all");
               }}
             >
               <Filter className="w-4 h-4 mr-2" />
