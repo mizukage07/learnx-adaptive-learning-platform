@@ -21,9 +21,9 @@ export function Navigation({ className }: NavigationProps) {
     <nav className={cn("flex items-center justify-between w-full px-6 py-4 bg-card border-b", className)}>
       <Link to="/" className="flex items-center space-x-2">
         <div className="w-8 h-8 bg-gradient-to-r from-brand-purple to-brand-pink rounded-lg flex items-center justify-center">
-          <span className="text-white font-bold text-sm">LX</span>
+          <span className="text-white font-bold text-sm">FL</span>
         </div>
-        <span className="text-foreground font-semibold text-xl">LearnX</span>
+        <span className="text-foreground font-semibold text-xl">FlashLearn</span>
       </Link>
       
       <div className="flex items-center space-x-1">
