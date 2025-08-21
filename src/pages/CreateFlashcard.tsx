@@ -25,7 +25,7 @@ const CreateFlashcard = () => {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [subject, setSubject] = useState("");
-  const [materialId, setMaterialId] = useState<string>("");
+  const [materialId, setMaterialId] = useState<string>("none");
   const [materials, setMaterials] = useState<Material[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -80,7 +80,7 @@ const CreateFlashcard = () => {
     setCustomCourse("");
     setQuestion("");
     setAnswer("");
-    setMaterialId("");
+    setMaterialId("none");
   };
 
   const handleSaveFlashcard = async () => {
@@ -99,7 +99,7 @@ const CreateFlashcard = () => {
             answer: answer.trim(), 
             subject: subject.charAt(0).toUpperCase() + subject.slice(1) || "Other", 
             course: finalCourse || "General",
-            material_id: materialId || null
+            material_id: materialId === "none" ? null : materialId || null
           }
         ]);
 
@@ -236,7 +236,7 @@ const CreateFlashcard = () => {
                     <SelectValue placeholder={materials.length > 0 ? "Select source material" : "No materials available"} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
                     {materials.map((material) => (
                       <SelectItem key={material.id} value={material.id}>
                         {material.title}
