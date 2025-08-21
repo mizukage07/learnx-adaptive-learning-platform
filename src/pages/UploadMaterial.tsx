@@ -44,7 +44,7 @@ const UploadMaterial = () => {
     if (file) {
       // Validate file type and size
       const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
-      const maxSize = 10 * 1024 * 1024; // 10MB
+      const maxSize = 50 * 1024 * 1024; // 50MB
 
       if (!allowedTypes.includes(file.type)) {
         toast({
@@ -58,7 +58,7 @@ const UploadMaterial = () => {
       if (file.size > maxSize) {
         toast({
           title: "File too large",
-          description: "File size must be less than 10MB.",
+          description: "File size must be less than 50MB.",
           variant: "destructive"
         });
         return;
@@ -164,7 +164,7 @@ const UploadMaterial = () => {
                       <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                       <p className="text-muted-foreground">Click to select a file</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        PDF, DOC, DOCX, TXT (max 10MB)
+                        PDF, DOC, DOCX, TXT (max 50MB)
                       </p>
                     </div>
                   )}
