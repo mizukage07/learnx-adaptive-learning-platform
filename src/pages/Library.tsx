@@ -1,0 +1,320 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Navigation } from "@/components/ui/navigation";
+import { FileText, Download, Trash2, BookOpen, Search, Filter } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+
+interface Material {
+  id: string;
+  title: string;
+  description: string;
+  subject: string;
+  course: string;
+  file_name: string;
+  file_path: string;
+  file_size: number;
+  file_type: string;
+  upload_date: string;
+  flashcard_count?: number;
+}
+
+const Library = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedCourse, setSelectedCourse] = useState("");
+
+  useEffect(() => {
+    fetchMaterials();
+  }, []);
+
+  useEffect(() => {
+    filterMaterials();
+  }, [materials, searchTerm, selectedSubject, selectedCourse]);
+
+  const fetchMaterials = async () => {
+    try {
+      // Fetch materials with flashcard counts
+      const { data: materialsData, error } = await supabase
+        .from('materials')
+        .select(`
+          *,
+          Cards!Cards_material_id_fkey(count)
+        `)
+        .order('upload_date', { ascending: false });
+
+      if (error) throw error;
+
+      // Transform data to include flashcard counts
+      const materialsWithCounts = materialsData?.map(material => ({
+        ...material,
+        flashcard_count: material.Cards?.length || 0
+      })) || [];
+
+      setMaterials(materialsWithCounts);
+    } catch (error) {
+      console.error('Error fetching materials:', error);
+      toast({
+        title: "Error loading materials",
+        description: "Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filterMaterials = () => {
+    let filtered = materials;
+
+    if (searchTerm) {
+      filtered = filtered.filter(material =>
+        material.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        material.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    if (selectedSubject) {
+      filtered = filtered.filter(material => material.subject === selectedSubject);
+    }
+
+    if (selectedCourse) {
+      filtered = filtered.filter(material => material.course === selectedCourse);
+    }
+
+    setFilteredMaterials(filtered);
+  };
+
+  const handleDownload = async (material: Material) => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('materials')
+        .download(material.file_path);
+
+      if (error) throw error;
+
+      const url = URL.createObjectURL(data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = material.file_name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading file:', error);
+      toast({
+        title: "Download failed",
+        description: "Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleDelete = async (material: Material) => {
+    if (!confirm(`Are you sure you want to delete "${material.title}"?`)) return;
+
+    try {
+      // Delete from storage
+      const { error: storageError } = await supabase.storage
+        .from('materials')
+        .remove([material.file_path]);
+
+      if (storageError) throw storageError;
+
+      // Delete from database
+      const { error: dbError } = await supabase
+        .from('materials')
+        .delete()
+        .eq('id', material.id);
+
+      if (dbError) throw dbError;
+
+      toast({
+        title: "Material deleted",
+        description: `"${material.title}" has been removed.`
+      });
+
+      fetchMaterials();
+    } catch (error) {
+      console.error('Error deleting material:', error);
+      toast({
+        title: "Delete failed",
+        description: "Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const getUniqueSubjects = () => {
+    return [...new Set(materials.map(m => m.subject).filter(Boolean))];
+  };
+
+  const getUniqueCourses = () => {
+    const filteredBySubject = selectedSubject 
+      ? materials.filter(m => m.subject === selectedSubject)
+      : materials;
+    return [...new Set(filteredBySubject.map(m => m.course).filter(Boolean))];
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navigation />
+        <main className="container mx-auto px-4 py-8">
+          <div className="flex justify-center items-center min-h-[400px]">
+            <p>Loading materials...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      <main className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h1 className="text-3xl font-bold">Material Library</h1>
+              <p className="text-muted-foreground">Manage your study materials</p>
+            </div>
+            <Button onClick={() => navigate('/upload')}>
+              Upload Material
+            </Button>
+          </div>
+
+          {/* Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search materials..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+              <SelectTrigger>
+                <SelectValue placeholder="All subjects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All subjects</SelectItem>
+                {getUniqueSubjects().map(subject => (
+                  <SelectItem key={subject} value={subject}>
+                    {subject}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+              <SelectTrigger>
+                <SelectValue placeholder="All courses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All courses</SelectItem>
+                {getUniqueCourses().map(course => (
+                  <SelectItem key={course} value={course}>
+                    {course}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedSubject("");
+                setSelectedCourse("");
+              }}
+            >
+              <Filter className="w-4 h-4 mr-2" />
+              Clear Filters
+            </Button>
+          </div>
+        </div>
+
+        {/* Materials Grid */}
+        {filteredMaterials.length === 0 ? (
+          <div className="text-center py-12">
+            <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-2">No materials found</h3>
+            <p className="text-muted-foreground mb-4">
+              {materials.length === 0 
+                ? "Upload your first study material to get started"
+                : "Try adjusting your search or filters"
+              }
+            </p>
+            {materials.length === 0 && (
+              <Button onClick={() => navigate('/upload')}>
+                Upload Material
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredMaterials.map((material) => (
+              <Card key={material.id} className="hover:shadow-md transition-shadow">
+                <CardHeader>
+                  <CardTitle className="flex items-start justify-between">
+                    <span className="line-clamp-2">{material.title}</span>
+                    <FileText className="h-5 w-5 text-primary flex-shrink-0 ml-2" />
+                  </CardTitle>
+                  <CardDescription className="line-clamp-2">
+                    {material.description || "No description provided"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 text-sm text-muted-foreground mb-4">
+                    {material.subject && (
+                      <div>Subject: {material.subject}</div>
+                    )}
+                    {material.course && (
+                      <div>Course: {material.course}</div>
+                    )}
+                    <div>Size: {(material.file_size / 1024 / 1024).toFixed(2)} MB</div>
+                    <div>Uploaded: {new Date(material.upload_date).toLocaleDateString()}</div>
+                    <div className="flex items-center gap-1">
+                      <BookOpen className="h-3 w-3" />
+                      {material.flashcard_count || 0} flashcard(s)
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDownload(material)}
+                      className="flex-1"
+                    >
+                      <Download className="w-3 h-3 mr-1" />
+                      Download
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDelete(material)}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default Library;

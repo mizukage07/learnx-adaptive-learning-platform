@@ -6,6 +6,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import CreateFlashcard from "./pages/CreateFlashcard";
 import Flashcards from "./pages/Flashcards";
+import UploadMaterial from "./pages/UploadMaterial";
+import Library from "./pages/Library";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -20,6 +22,8 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/create-flashcard" element={<CreateFlashcard />} />
           <Route path="/flashcards" element={<Flashcards />} />
+          <Route path="/upload" element={<UploadMaterial />} />
+          <Route path="/library" element={<Library />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -1,14 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus } from "lucide-react";
+import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
+
+interface Material {
+  id: string;
+  title: string;
+  subject: string;
+  course: string;
+}
 
 const CreateFlashcard = () => {
   const navigate = useNavigate();
@@ -18,7 +25,35 @@ const CreateFlashcard = () => {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [subject, setSubject] = useState("");
+  const [materialId, setMaterialId] = useState<string>("");
+  const [materials, setMaterials] = useState<Material[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Fetch materials when component mounts or subject/course changes
+  useEffect(() => {
+    fetchMaterials();
+  }, [subject, course]);
+
+  const fetchMaterials = async () => {
+    try {
+      let query = supabase.from('materials').select('id, title, subject, course');
+      
+      if (subject && subject !== 'other') {
+        query = query.eq('subject', subject.charAt(0).toUpperCase() + subject.slice(1));
+      }
+      
+      if (course && course !== 'custom') {
+        query = query.eq('course', course);
+      }
+
+      const { data, error } = await query.order('title');
+      
+      if (error) throw error;
+      setMaterials(data || []);
+    } catch (error) {
+      console.error('Error fetching materials:', error);
+    }
+  };
 
   // Course options based on subject
   const getCourseOptions = (subject: string) => {
@@ -42,11 +77,12 @@ const CreateFlashcard = () => {
   ];
 
   const handleClearAll = () => {
-    setQuestion("");
-    setAnswer("");
     setSubject("");
     setCourse("");
     setCustomCourse("");
+    setQuestion("");
+    setAnswer("");
+    setMaterialId("");
   };
 
   const handleSaveFlashcard = async () => {
@@ -55,14 +91,17 @@ const CreateFlashcard = () => {
     setIsLoading(true);
     
     try {
+      const finalCourse = course === "custom" ? customCourse : course;
+      
       const { error } = await supabase
         .from('Cards')
         .insert([
-          {
-            subject: subject || "Other",
-            course: course === "custom" ? customCourse : (course || "General"),
-            question: question.trim(),
-            answer: answer.trim(),
+          { 
+            question: question.trim(), 
+            answer: answer.trim(), 
+            subject: subject.charAt(0).toUpperCase() + subject.slice(1) || "Other", 
+            course: finalCourse || "General",
+            material_id: materialId || null
           }
         ]);
 
@@ -186,6 +225,35 @@ const CreateFlashcard = () => {
                     />
                   )}
                 </div>
+              </div>
+
+              {/* Source Material (Optional) */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Source Material (Optional)
+                </label>
+                <Select value={materialId} onValueChange={setMaterialId}>
+                  <SelectTrigger className="bg-input border-border">
+                    <SelectValue placeholder={materials.length > 0 ? "Select source material" : "No materials available"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {materials.map((material) => (
+                      <SelectItem key={material.id} value={material.id}>
+                        {material.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {materials.length === 0 && subject && (
+                  <p className="text-xs text-muted-foreground">
+                    No materials found for {subject}{course && ` - ${course}`}. 
+                    <Button variant="link" className="h-auto p-0 text-xs ml-1" onClick={() => navigate('/upload')}>
+                      Upload material
+                    </Button>
+                  </p>
+                )}
               </div>
 
               {/* Question */}

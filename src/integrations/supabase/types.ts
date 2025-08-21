@@ -20,6 +20,7 @@ export type Database = {
           course: string | null
           created_at: string
           id: number
+          material_id: string | null
           question: string | null
           subject: string | null
         }
@@ -28,6 +29,7 @@ export type Database = {
           course?: string | null
           created_at?: string
           id?: number
+          material_id?: string | null
           question?: string | null
           subject?: string | null
         }
@@ -36,8 +38,59 @@ export type Database = {
           course?: string | null
           created_at?: string
           id?: number
+          material_id?: string | null
           question?: string | null
           subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "Cards_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      materials: {
+        Row: {
+          course: string | null
+          created_at: string
+          description: string | null
+          file_name: string
+          file_path: string
+          file_size: number | null
+          file_type: string | null
+          id: string
+          subject: string | null
+          title: string
+          upload_date: string
+        }
+        Insert: {
+          course?: string | null
+          created_at?: string
+          description?: string | null
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          subject?: string | null
+          title: string
+          upload_date?: string
+        }
+        Update: {
+          course?: string | null
+          created_at?: string
+          description?: string | null
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          subject?: string | null
+          title?: string
+          upload_date?: string
         }
         Relationships: []
       }

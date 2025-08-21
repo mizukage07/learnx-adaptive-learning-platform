@@ -18,6 +18,11 @@ interface Flashcard {
   answer: string;
   difficulty: string;
   created_at: string;
+  material_id?: string;
+  materials?: {
+    id: string;
+    title: string;
+  };
 }
 
 const Flashcards = () => {
@@ -78,7 +83,13 @@ const Flashcards = () => {
       try {
         const { data, error } = await supabase
           .from('Cards')
-          .select('*')
+          .select(`
+            *,
+            materials (
+              id,
+              title
+            )
+          `)
           .order('created_at', { ascending: false });
 
         if (error) {
@@ -345,11 +356,17 @@ const Flashcards = () => {
             </Card>
           ) : (
             <div className="space-y-6">
-              {/* Card counter */}
-              <div className="text-center">
+              {/* Card counter and source material */}
+              <div className="text-center space-y-2">
                 <p className="text-sm text-muted-foreground">
                   Card {currentCardIndex + 1} of {filteredFlashcards.length}
                 </p>
+                {filteredFlashcards[currentCardIndex].materials && (
+                  <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                    <BookOpen className="h-3 w-3" />
+                    <span>Source: {filteredFlashcards[currentCardIndex].materials.title}</span>
+                  </div>
+                )}
               </div>
 
               {/* Current flashcard */}
