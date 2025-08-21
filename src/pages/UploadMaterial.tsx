@@ -148,7 +148,7 @@ const UploadMaterial = () => {
               {/* File Upload */}
               <div className="space-y-2">
                 <Label htmlFor="file">Select File</Label>
-                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center">
+                <div className="relative border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center">
                   {selectedFile ? (
                     <div className="flex items-center justify-center gap-2 text-primary">
                       <FileText className="h-8 w-8" />
@@ -173,7 +173,7 @@ const UploadMaterial = () => {
                     type="file"
                     accept=".pdf,.doc,.docx,.txt"
                     onChange={handleFileSelect}
-                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
               </div>
