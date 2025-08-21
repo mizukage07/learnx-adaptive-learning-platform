@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { FlipCard } from "@/components/ui/flip-card";
-import { BookOpen, Upload, Library, BarChart3, Settings, Plus, Edit, Trash2, Filter, X } from "lucide-react";
+import { BookOpen, Upload, Library, Plus, Edit, Trash2, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
@@ -39,8 +39,6 @@ const Flashcards = () => {
     { icon: Plus, label: "Create Flashcard", href: "/create-flashcard" },
     { icon: Upload, label: "Upload Material", href: "/upload" },
     { icon: Library, label: "Library", href: "/library" },
-    { icon: BarChart3, label: "Progress", href: "/progress" },
-    { icon: Settings, label: "Settings", href: "/settings" },
   ];
 
   // Get unique subjects and courses from flashcards
@@ -228,9 +226,9 @@ const Flashcards = () => {
 
         <nav className="space-y-2">
           {sidebarItems.map((item) => (
-            <a
+            <Link
               key={item.label}
-              href={item.href}
+              to={item.href}
               className={cn(
                 "flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors duration-200",
                 item.active
@@ -240,7 +238,7 @@ const Flashcards = () => {
             >
               <item.icon className="h-5 w-5" />
               <span>{item.label}</span>
-            </a>
+            </Link>
           ))}
         </nav>
       </div>

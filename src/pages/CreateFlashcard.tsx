@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, Save, BookOpen, Upload, Library, BarChart3, Settings, Plus, FileText } from "lucide-react";
+import { Trash2, Save, BookOpen, Upload, Library, Plus, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
@@ -72,8 +72,6 @@ const CreateFlashcard = () => {
     { icon: Plus, label: "Create Flashcard", href: "/create-flashcard", active: true },
     { icon: Upload, label: "Upload Material", href: "/upload" },
     { icon: Library, label: "Library", href: "/library" },
-    { icon: BarChart3, label: "Progress", href: "/progress" },
-    { icon: Settings, label: "Settings", href: "/settings" },
   ];
 
   const handleClearAll = () => {
@@ -151,9 +149,9 @@ const CreateFlashcard = () => {
 
         <nav className="space-y-2">
           {sidebarItems.map((item) => (
-            <a
+            <Link
               key={item.label}
-              href={item.href}
+              to={item.href}
               className={cn(
                 "flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors duration-200",
                 item.active
@@ -163,7 +161,7 @@ const CreateFlashcard = () => {
             >
               <item.icon className="h-5 w-5" />
               <span>{item.label}</span>
-            </a>
+            </Link>
           ))}
         </nav>
       </div>
