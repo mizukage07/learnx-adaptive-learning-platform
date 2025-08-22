@@ -7,7 +7,7 @@ import { Navigation } from "@/components/ui/navigation";
 import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import FileViewer from "@/components/FileViewer";
+import EnhancedFileViewer from "@/components/EnhancedFileViewer";
 
 interface Material {
   id: string;
@@ -21,6 +21,12 @@ interface Material {
   file_type: string;
   upload_date: string;
   flashcard_count?: number;
+  extracted_text?: string;
+  ai_summary?: string;
+  key_concepts?: string[];
+  word_count?: number;
+  reading_time_minutes?: number;
+  processing_status?: string;
 }
 
 const Library = () => {
@@ -329,7 +335,7 @@ const Library = () => {
         )}
       </main>
       
-      <FileViewer
+      <EnhancedFileViewer
         material={viewingMaterial}
         open={!!viewingMaterial}
         onClose={() => setViewingMaterial(null)}
