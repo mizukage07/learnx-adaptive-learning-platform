@@ -122,11 +122,15 @@ const Library = () => {
     try {
       const { data, error } = await supabase.storage
         .from('materials')
-        .createSignedUrl(material.file_path, 3600); // 1 hour expiry
+        .download(material.file_path);
 
       if (error) throw error;
 
-      window.open(data.signedUrl, '_blank');
+      const url = URL.createObjectURL(data);
+      window.open(url, '_blank');
+      
+      // Clean up the URL after a short delay to prevent memory leaks
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       console.error('Error viewing file:', error);
       toast({
