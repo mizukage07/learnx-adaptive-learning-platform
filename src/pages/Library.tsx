@@ -8,6 +8,7 @@ import { Navigation } from "@/components/ui/navigation";
 import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import FileViewer from "@/components/FileViewer";
 
 interface Material {
   id: string;
@@ -32,6 +33,7 @@ const Library = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [selectedCourse, setSelectedCourse] = useState("all");
+  const [viewingMaterial, setViewingMaterial] = useState<Material | null>(null);
 
   useEffect(() => {
     fetchMaterials();
@@ -118,27 +120,8 @@ const Library = () => {
     }
   };
 
-  const handleView = async (material: Material) => {
-    try {
-      const { data, error } = await supabase.storage
-        .from('materials')
-        .download(material.file_path);
-
-      if (error) throw error;
-
-      const url = URL.createObjectURL(data);
-      window.open(url, '_blank');
-      
-      // Clean up the URL after a short delay to prevent memory leaks
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      console.error('Error viewing file:', error);
-      toast({
-        title: "View failed",
-        description: "Please try again.",
-        variant: "destructive"
-      });
-    }
+  const handleView = (material: Material) => {
+    setViewingMaterial(material);
   };
 
   const handleDelete = async (material: Material) => {
@@ -343,6 +326,12 @@ const Library = () => {
           </div>
         )}
       </main>
+      
+      <FileViewer
+        material={viewingMaterial}
+        open={!!viewingMaterial}
+        onClose={() => setViewingMaterial(null)}
+      />
     </div>
   );
 };
