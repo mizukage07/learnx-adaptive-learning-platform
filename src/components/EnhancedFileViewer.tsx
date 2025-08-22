@@ -28,8 +28,8 @@ import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
 
-// Set up PDF.js worker with local file
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+// Set up PDF.js worker with local file - use absolute URL to avoid Vite import issues
+pdfjsLib.GlobalWorkerOptions.workerSrc = `${window.location.origin}/pdf.worker.min.js`;
 
 interface Material {
   id: string;

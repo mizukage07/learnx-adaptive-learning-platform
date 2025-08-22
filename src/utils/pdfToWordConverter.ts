@@ -2,8 +2,8 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import { supabase } from '@/integrations/supabase/client';
 
-// Initialize PDF.js with local worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+// Initialize PDF.js with local worker - use absolute URL to avoid Vite import issues
+pdfjsLib.GlobalWorkerOptions.workerSrc = `${window.location.origin}/pdf.worker.min.js`;
 
 export interface ConversionResult {
   success: boolean;
