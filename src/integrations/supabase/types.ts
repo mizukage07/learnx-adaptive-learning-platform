@@ -55,6 +55,8 @@ export type Database = {
       materials: {
         Row: {
           ai_summary: string | null
+          conversion_status: string | null
+          converted_file_path: string | null
           course: string | null
           created_at: string
           description: string | null
@@ -74,6 +76,8 @@ export type Database = {
         }
         Insert: {
           ai_summary?: string | null
+          conversion_status?: string | null
+          converted_file_path?: string | null
           course?: string | null
           created_at?: string
           description?: string | null
@@ -93,6 +97,8 @@ export type Database = {
         }
         Update: {
           ai_summary?: string | null
+          conversion_status?: string | null
+          converted_file_path?: string | null
           course?: string | null
           created_at?: string
           description?: string | null

@@ -96,7 +96,7 @@ const UploadMaterial = () => {
       // Save material data to database
       const course = formData.course === "Other" ? formData.customCourse : formData.course;
 
-      const { error: dbError } = await supabase
+      const { data: materialData, error: dbError } = await supabase
         .from('materials')
         .insert({
           title: formData.title,
@@ -106,14 +106,45 @@ const UploadMaterial = () => {
           file_name: selectedFile.name,
           file_path: filePath,
           file_size: selectedFile.size,
-          file_type: selectedFile.type
-        });
+          file_type: selectedFile.type,
+          conversion_status: selectedFile.type === 'application/pdf' ? 'pending' : 'not_needed'
+        })
+        .select()
+        .single();
 
       if (dbError) throw dbError;
 
+      // If it's a PDF, trigger conversion to Word
+      if (selectedFile.type === 'application/pdf' && materialData) {
+        try {
+          console.log('Triggering PDF to Word conversion for:', materialData.id);
+          
+          // Start PDF conversion in the background
+          const conversionResponse = await supabase.functions.invoke('convert-pdf-to-word', {
+            body: {
+              materialId: materialData.id,
+              filePath: filePath
+            }
+          });
+
+          if (conversionResponse.error) {
+            console.error('Conversion initiation failed:', conversionResponse.error);
+            // Update status to failed but don't block the upload
+            await supabase
+              .from('materials')
+              .update({ conversion_status: 'failed' })
+              .eq('id', materialData.id);
+          }
+        } catch (conversionError) {
+          console.error('Error starting conversion:', conversionError);
+        }
+      }
+
       toast({
         title: "Material uploaded successfully!",
-        description: "Your study material has been saved."
+        description: selectedFile.type === 'application/pdf' 
+          ? "Your PDF is being converted to Word format for enhanced features."
+          : "Your study material has been saved."
       });
 
       navigate('/library');

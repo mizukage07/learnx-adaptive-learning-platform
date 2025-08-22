@@ -32,14 +32,24 @@ serve(async (req) => {
 
     if (materialError) throw materialError;
 
-    // Download file from storage for non-PDF text extraction
+    // Check if we have a converted Word document to use instead of the original PDF
+    const useConvertedFile = material.file_type === 'application/pdf' && 
+                           material.conversion_status === 'completed' && 
+                           material.converted_file_path;
+    
+    const filePathToUse = useConvertedFile ? material.converted_file_path : material.file_path;
+    const fileTypeToUse = useConvertedFile ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : material.file_type;
+
+    console.log(`Processing material ${materialId}: using ${useConvertedFile ? 'converted Word' : 'original'} file - ${filePathToUse}`);
+
+    // Download file from storage for text extraction
     let fileData = null;
     let downloadError = null;
     
     try {
       const result = await supabase.storage
         .from('materials')
-        .download(material.file_path);
+        .download(filePathToUse);
       
       fileData = result.data;
       downloadError = result.error;
@@ -50,13 +60,33 @@ serve(async (req) => {
     let extractedText = clientExtractedText || '';
     let wordCount = 0;
 
-    // If no client-provided text, try server-side extraction for non-PDF files
+    // If no client-provided text, try server-side extraction
     if (!extractedText && fileData && !downloadError) {
-      if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
+      // Handle text files
+      if (fileTypeToUse?.includes('text/') || fileTypeToUse === 'application/rtf') {
         try {
           extractedText = await fileData.text();
         } catch (error) {
           console.error('Error extracting text:', error);
+        }
+      }
+      // Handle Word documents (both original and converted)
+      else if (fileTypeToUse?.includes('wordprocessingml') || fileTypeToUse?.includes('msword')) {
+        try {
+          console.log('Processing Word document for text extraction...');
+          // Import mammoth for server-side Word processing
+          const mammoth = await import('https://esm.sh/mammoth@1.10.0');
+          const arrayBuffer = await fileData.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer });
+          
+          // Extract plain text from HTML
+          const htmlText = result.value;
+          const tempDiv = htmlText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+          extractedText = tempDiv;
+          
+          console.log(`Extracted ${extractedText.length} characters from Word document`);
+        } catch (error) {
+          console.error('Error extracting Word text:', error);
         }
       }
     }
