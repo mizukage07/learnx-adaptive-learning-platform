@@ -28,37 +28,8 @@ import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
 
-// Set up PDF.js worker with robust error handling
-const setupPdfWorker = async () => {
-  const workerUrls = [
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
-    'https://unpkg.com/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.worker.min.js'
-  ];
-  
-  for (const workerUrl of workerUrls) {
-    try {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
-      // Test if the worker loads properly
-      await new Promise((resolve, reject) => {
-        const testWorker = new Worker(workerUrl);
-        testWorker.onmessage = resolve;
-        testWorker.onerror = reject;
-        testWorker.postMessage({ type: 'test' });
-        setTimeout(() => {
-          testWorker.terminate();
-          resolve(true);
-        }, 1000);
-      });
-      console.log('PDF.js worker loaded successfully:', workerUrl);
-      break;
-    } catch (error) {
-      console.warn('Failed to load PDF.js worker from:', workerUrl, error);
-    }
-  }
-};
-
-setupPdfWorker();
+// Set up PDF.js worker with local file
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 
 interface Material {
   id: string;
@@ -505,7 +476,14 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   const renderOriginalView = () => {
     if (!fileUrl || !material) return null;
 
-    if (material.file_type === 'application/pdf') {
+    // Determine effective file type - prioritize converted Word over PDF
+    const isConvertedPdf = material.file_type === 'application/pdf' && 
+                          material.conversion_status === 'completed' && 
+                          material.converted_file_path;
+    
+    const effectiveFileType = isConvertedPdf ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : material.file_type;
+
+    if (effectiveFileType === 'application/pdf') {
       return (
         <div className="w-full h-full flex flex-col">
           <div className="flex-1 overflow-auto flex justify-center items-center p-4">
@@ -568,7 +546,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       );
     }
 
-    if (material.file_type.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
+    if (effectiveFileType.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
       return (
         <WordDocumentViewer
           fileUrl={fileUrl}
@@ -581,7 +559,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       );
     }
 
-    if (material.file_type.startsWith('image/')) {
+    if (effectiveFileType.startsWith('image/')) {
       return (
         <div className="flex justify-center items-center h-full p-4">
           <img

@@ -119,16 +119,16 @@ const UploadMaterial = () => {
         try {
           console.log('Triggering PDF to Word conversion for:', materialData.id);
           
-          // Start PDF conversion in the background
-          const conversionResponse = await supabase.functions.invoke('convert-pdf-to-word', {
-            body: {
-              materialId: materialData.id,
-              filePath: filePath
-            }
-          });
-
-          if (conversionResponse.error) {
-            console.error('Conversion initiation failed:', conversionResponse.error);
+          // Use built-in PDF to Word conversion
+          const { convertPdfToWord } = await import('@/utils/pdfToWordConverter');
+          const result = await convertPdfToWord(
+            materialData.id,
+            filePath,
+            selectedFile.name
+          );
+          
+          if (!result.success) {
+            console.error('PDF conversion failed:', result.error);
             // Update status to failed but don't block the upload
             await supabase
               .from('materials')
@@ -137,6 +137,10 @@ const UploadMaterial = () => {
           }
         } catch (conversionError) {
           console.error('Error starting conversion:', conversionError);
+          await supabase
+            .from('materials')
+            .update({ conversion_status: 'failed' })
+            .eq('id', materialData.id);
         }
       }
 
