@@ -112,11 +112,19 @@ serve(async (req) => {
 // This function is no longer needed
 
 async function generateAISummary(text: string): Promise<string> {
-  if (!text || text.length < 100) return '';
+  if (!text || text.trim().length < 50) {
+    console.log('Text too short for summary generation');
+    return '';
+  }
   
   try {
     const openAIKey = Deno.env.get('OPENAI_API_KEY');
-    if (!openAIKey) return '';
+    if (!openAIKey) {
+      console.error('OpenAI API key not configured');
+      return '';
+    }
+
+    console.log(`Generating summary for text of length: ${text.length}`);
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -129,20 +137,29 @@ async function generateAISummary(text: string): Promise<string> {
         messages: [
           {
             role: 'system',
-            content: 'You are a helpful assistant that creates concise, informative summaries of academic materials. Focus on key points, main concepts, and important details. Keep the summary under 200 words.'
+            content: 'You are a helpful assistant that creates concise, informative summaries of academic materials. Focus on key points, main concepts, and important details. Keep the summary under 200 words and make it engaging and easy to understand.'
           },
           {
             role: 'user',
-            content: `Please summarize the following text:\n\n${text.substring(0, 8000)}`
+            content: `Please create a comprehensive summary of the following text:\n\n${text.substring(0, 12000)}`
           }
         ],
         temperature: 0.3,
-        max_tokens: 300
+        max_tokens: 350
       }),
     });
 
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('OpenAI API error:', response.status, errorData);
+      return '';
+    }
+
     const data = await response.json();
-    return data.choices?.[0]?.message?.content || '';
+    const summary = data.choices?.[0]?.message?.content || '';
+    
+    console.log(`Generated summary of length: ${summary.length}`);
+    return summary;
   } catch (error) {
     console.error('Error generating AI summary:', error);
     return '';
@@ -150,11 +167,19 @@ async function generateAISummary(text: string): Promise<string> {
 }
 
 async function extractKeyConcepts(text: string): Promise<string[]> {
-  if (!text || text.length < 100) return [];
+  if (!text || text.trim().length < 50) {
+    console.log('Text too short for key concept extraction');
+    return [];
+  }
   
   try {
     const openAIKey = Deno.env.get('OPENAI_API_KEY');
-    if (!openAIKey) return [];
+    if (!openAIKey) {
+      console.error('OpenAI API key not configured');
+      return [];
+    }
+
+    console.log(`Extracting key concepts from text of length: ${text.length}`);
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -167,32 +192,51 @@ async function extractKeyConcepts(text: string): Promise<string[]> {
         messages: [
           {
             role: 'system',
-            content: 'Extract the key concepts, terms, and topics from the following text. Return them as a JSON array of strings. Focus on important academic concepts, technical terms, and main topics. Maximum 15 concepts.'
+            content: 'Extract the most important key concepts, terms, and topics from the following text. Return exactly 8-12 concepts as a JSON array of strings. Focus on academic concepts, technical terms, main topics, and important ideas. Each concept should be 1-4 words maximum.'
           },
           {
             role: 'user',
-            content: `Extract key concepts from:\n\n${text.substring(0, 6000)}`
+            content: `Extract key concepts from this text:\n\n${text.substring(0, 8000)}`
           }
         ],
         temperature: 0.1,
-        max_tokens: 200
+        max_tokens: 300
       }),
     });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('OpenAI API error for concepts:', response.status, errorData);
+      return [];
+    }
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content || '[]';
     
     try {
-      return JSON.parse(content);
-    } catch {
-      // If JSON parsing fails, extract concepts manually
-      const concepts = content.split('\n')
-        .filter(line => line.trim())
-        .map(line => line.replace(/^[•\-\*\d\.]/, '').trim())
-        .filter(concept => concept.length > 0)
-        .slice(0, 15);
-      return concepts;
+      const concepts = JSON.parse(content);
+      if (Array.isArray(concepts)) {
+        const validConcepts = concepts
+          .filter(concept => typeof concept === 'string' && concept.trim().length > 0)
+          .map(concept => concept.trim())
+          .slice(0, 12);
+        
+        console.log(`Extracted ${validConcepts.length} key concepts`);
+        return validConcepts;
+      }
+    } catch (parseError) {
+      console.log('JSON parse failed, trying manual extraction');
+      // Fallback: extract concepts manually if JSON parsing fails
+      const lines = content.split('\n')
+        .map(line => line.replace(/^[•\-\*\d\.\[\]\"\']/g, '').trim())
+        .filter(line => line.length > 0 && line.length < 50)
+        .slice(0, 12);
+      
+      console.log(`Manually extracted ${lines.length} key concepts`);
+      return lines;
     }
+    
+    return [];
   } catch (error) {
     console.error('Error extracting key concepts:', error);
     return [];

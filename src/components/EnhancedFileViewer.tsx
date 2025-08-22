@@ -28,17 +28,34 @@ import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
 
-// Set up PDF.js worker with multiple fallback options
-const setupPdfWorker = () => {
-  // Try different CDN sources for better reliability
+// Set up PDF.js worker with robust error handling
+const setupPdfWorker = async () => {
   const workerUrls = [
     'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
     'https://unpkg.com/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.worker.min.js'
   ];
   
-  // Use the first available worker URL
-  pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrls[0];
+  for (const workerUrl of workerUrls) {
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+      // Test if the worker loads properly
+      await new Promise((resolve, reject) => {
+        const testWorker = new Worker(workerUrl);
+        testWorker.onmessage = resolve;
+        testWorker.onerror = reject;
+        testWorker.postMessage({ type: 'test' });
+        setTimeout(() => {
+          testWorker.terminate();
+          resolve(true);
+        }, 1000);
+      });
+      console.log('PDF.js worker loaded successfully:', workerUrl);
+      break;
+    } catch (error) {
+      console.warn('Failed to load PDF.js worker from:', workerUrl, error);
+    }
+  }
 };
 
 setupPdfWorker();
@@ -152,20 +169,55 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     if (!material) return;
 
     setProcessing(true);
+    let progressToast: any;
+    
     try {
+      // Show progress toast
+      progressToast = toast({
+        title: "Processing Material",
+        description: "Extracting text and generating AI insights...",
+        duration: 0 // Don't auto-dismiss
+      });
+
       let extractedText = '';
       
-      // Extract text based on file type
-      if (material.file_type === 'application/pdf' && pdfDoc) {
-        // Extract PDF text on the frontend using PDF.js
+      // Extract text based on file type with better error handling
+      if (material.file_type === 'application/pdf') {
+        if (!pdfDoc) {
+          // Try to load PDF if not already loaded
+          await loadFile();
+          if (!pdfDoc) throw new Error('PDF not loaded');
+        }
+        
+        progressToast.update({
+          title: "Processing Material",
+          description: "Extracting text from PDF..."
+        });
+        
         extractedText = await extractPdfText();
+        console.log('Extracted PDF text length:', extractedText.length);
+        
       } else if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
+        progressToast.update({
+          title: "Processing Material",
+          description: "Extracting text from file..."
+        });
         // For text files, let the server handle extraction
         extractedText = '';
+        
       } else if (material.file_type?.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
-        // Extract Word document text
+        progressToast.update({
+          title: "Processing Material",
+          description: "Extracting text from Word document..."
+        });
         extractedText = await extractWordText();
+        console.log('Extracted Word text length:', extractedText.length);
       }
+
+      progressToast.update({
+        title: "Processing Material", 
+        description: "Generating AI summary and key concepts..."
+      });
 
       const { data, error } = await supabase.functions.invoke('process-material', {
         body: { 
@@ -177,25 +229,39 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       if (error) throw error;
 
       if (data) {
+        const finalText = data.extractedText || extractedText;
         setMaterialData(prev => ({
           ...prev!,
-          extracted_text: data.extractedText || extractedText,
+          extracted_text: finalText,
           ai_summary: data.aiSummary,
           key_concepts: data.keyConcepts,
           word_count: data.wordCount,
           processing_status: 'completed'
         }));
 
+        // Dismiss progress toast
+        if (progressToast?.dismiss) progressToast.dismiss();
+
         toast({
           title: "Processing Complete",
-          description: "Material has been processed and enhanced features are now available."
+          description: `Extracted ${data.wordCount || 0} words and generated AI insights.`
         });
       }
     } catch (error) {
       console.error('Error processing material:', error);
+      
+      // Dismiss progress toast
+      if (progressToast?.dismiss) progressToast.dismiss();
+      
+      // Update status to failed
+      setMaterialData(prev => prev ? ({
+        ...prev,
+        processing_status: 'failed'
+      }) : prev);
+
       toast({
-        title: "Processing Error",
-        description: "Failed to process material. Some features may not be available.",
+        title: "Processing Failed",
+        description: error instanceof Error ? error.message : "Failed to process material. Please try again.",
         variant: "destructive"
       });
     } finally {
@@ -204,21 +270,46 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   };
 
   const extractPdfText = async (): Promise<string> => {
-    if (!pdfDoc) return '';
+    if (!pdfDoc) {
+      console.warn('PDF document not loaded');
+      return '';
+    }
     
     try {
       let fullText = '';
+      const numPages = pdfDoc.numPages;
+      console.log(`Extracting text from ${numPages} pages`);
       
-      for (let i = 1; i <= pdfDoc.numPages; i++) {
-        const page = await pdfDoc.getPage(i);
-        const textContent = await page.getTextContent();
-        const pageText = textContent.items
-          .map((item: any) => item.str)
-          .join(' ');
-        fullText += pageText + '\n\n';
+      for (let i = 1; i <= numPages; i++) {
+        try {
+          const page = await pdfDoc.getPage(i);
+          const textContent = await page.getTextContent();
+          
+          if (textContent.items && textContent.items.length > 0) {
+            const pageText = textContent.items
+              .filter((item: any) => item.str && typeof item.str === 'string')
+              .map((item: any) => item.str.trim())
+              .filter(str => str.length > 0)
+              .join(' ');
+            
+            if (pageText.length > 0) {
+              fullText += pageText + '\n\n';
+            }
+          }
+        } catch (pageError) {
+          console.error(`Error extracting text from page ${i}:`, pageError);
+          // Continue with other pages
+        }
       }
       
-      return fullText.trim();
+      const finalText = fullText.trim();
+      console.log('Total extracted text length:', finalText.length);
+      
+      if (finalText.length === 0) {
+        console.warn('No text extracted from PDF - may be image-based or encrypted');
+      }
+      
+      return finalText;
     } catch (error) {
       console.error('Error extracting PDF text:', error);
       return '';
@@ -274,12 +365,28 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
 
   const loadPdf = async (arrayBuffer: ArrayBuffer) => {
     try {
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      console.log('Loading PDF with array buffer size:', arrayBuffer.byteLength);
+      
+      const loadingTask = pdfjsLib.getDocument({ 
+        data: arrayBuffer,
+        verbosity: 0 // Reduce PDF.js console output
+      });
+      
+      const pdf = await loadingTask.promise;
+      
+      console.log('PDF loaded successfully. Pages:', pdf.numPages);
       setPdfDoc(pdf);
       setTotalPages(pdf.numPages);
       setCurrentPage(1);
+      
+      return pdf;
     } catch (error) {
       console.error('Error loading PDF:', error);
+      toast({
+        title: "PDF Loading Error",
+        description: "Failed to load PDF. The file may be corrupted or password-protected.",
+        variant: "destructive"
+      });
       throw error;
     }
   };
@@ -490,7 +597,25 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
           <p className="text-muted-foreground mb-4">
             {processing ? 'Processing document to extract text...' : 'Text extraction is not available for this file type or has not been processed yet.'}
           </p>
-          {processing && <Loader2 className="w-6 h-6 animate-spin" />}
+            {materialData?.processing_status === 'failed' && (
+              <div className="flex flex-col items-center gap-3 mb-4">
+                <p className="text-sm text-muted-foreground">Processing failed. Would you like to try again?</p>
+                <Button
+                  size="sm"
+                  onClick={() => processMaterial()}
+                  disabled={processing}
+                >
+                  {processing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                      Retrying...
+                    </>
+                  ) : (
+                    'Retry Processing'
+                  )}
+                </Button>
+              </div>
+            )}
         </div>
       );
     }
@@ -552,6 +677,25 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
             {processing ? 'Generating AI summary...' : 'AI summary is not available for this material yet.'}
           </p>
           {processing && <Loader2 className="w-6 h-6 animate-spin" />}
+          {materialData?.processing_status === 'failed' && (
+            <div className="flex flex-col items-center gap-3 mt-4">
+              <p className="text-sm text-muted-foreground">Processing failed. Would you like to try again?</p>
+              <Button
+                size="sm"
+                onClick={() => processMaterial()}
+                disabled={processing}
+              >
+                {processing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Retrying...
+                  </>
+                ) : (
+                  'Retry Processing'
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       );
     }
