@@ -54,43 +54,61 @@ export type Database = {
       }
       materials: {
         Row: {
+          ai_summary: string | null
           course: string | null
           created_at: string
           description: string | null
+          extracted_text: string | null
           file_name: string
           file_path: string
           file_size: number | null
           file_type: string | null
           id: string
+          key_concepts: string[] | null
+          processing_status: string | null
+          reading_time_minutes: number | null
           subject: string | null
           title: string
           upload_date: string
+          word_count: number | null
         }
         Insert: {
+          ai_summary?: string | null
           course?: string | null
           created_at?: string
           description?: string | null
+          extracted_text?: string | null
           file_name: string
           file_path: string
           file_size?: number | null
           file_type?: string | null
           id?: string
+          key_concepts?: string[] | null
+          processing_status?: string | null
+          reading_time_minutes?: number | null
           subject?: string | null
           title: string
           upload_date?: string
+          word_count?: number | null
         }
         Update: {
+          ai_summary?: string | null
           course?: string | null
           created_at?: string
           description?: string | null
+          extracted_text?: string | null
           file_name?: string
           file_path?: string
           file_size?: number | null
           file_type?: string | null
           id?: string
+          key_concepts?: string[] | null
+          processing_status?: string | null
+          reading_time_minutes?: number | null
           subject?: string | null
           title?: string
           upload_date?: string
+          word_count?: number | null
         }
         Relationships: []
       }
