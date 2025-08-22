@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +24,6 @@ interface Material {
 }
 
 const Library = () => {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
@@ -34,6 +32,10 @@ const Library = () => {
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [selectedCourse, setSelectedCourse] = useState("all");
   const [viewingMaterial, setViewingMaterial] = useState<Material | null>(null);
+
+  const navigateToUpload = () => {
+    window.location.href = '/upload';
+  };
 
   useEffect(() => {
     fetchMaterials();
@@ -193,7 +195,7 @@ const Library = () => {
               <h1 className="text-3xl font-bold">Material Library</h1>
               <p className="text-muted-foreground">Manage your study materials</p>
             </div>
-            <Button onClick={() => navigate('/upload')}>
+            <Button onClick={navigateToUpload}>
               Upload Material
             </Button>
           </div>
@@ -261,7 +263,7 @@ const Library = () => {
               }
             </p>
             {materials.length === 0 && (
-              <Button onClick={() => navigate('/upload')}>
+              <Button onClick={navigateToUpload}>
                 Upload Material
               </Button>
             )}
