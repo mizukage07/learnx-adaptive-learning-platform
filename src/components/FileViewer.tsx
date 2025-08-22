@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Download, X, FileText, Image, File } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,15 +45,21 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
   const loadFile = async () => {
     if (!material) return;
 
+    console.log('Loading file:', material.title, material.file_path, material.file_type);
     setLoading(true);
     try {
       const { data, error } = await supabase.storage
         .from('materials')
         .download(material.file_path);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase storage error:', error);
+        throw error;
+      }
 
+      console.log('File downloaded successfully, size:', data.size, 'type:', data.type);
       const url = URL.createObjectURL(data);
+      console.log('Created blob URL:', url);
       setFileUrl(url);
     } catch (error) {
       console.error('Error loading file:', error);
@@ -84,31 +90,43 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
   };
 
   const renderFileContent = () => {
-    if (!fileUrl || !material) return null;
+    console.log('Rendering content for:', material?.file_type, 'URL exists:', !!fileUrl);
+    
+    if (!fileUrl || !material) {
+      console.log('No fileUrl or material available');
+      return null;
+    }
 
     if (material.file_type === 'application/pdf') {
+      console.log('Rendering PDF iframe with URL:', fileUrl);
       return (
         <iframe
-          src={fileUrl}
+          src={`${fileUrl}#toolbar=1&navpanes=1&scrollbar=1`}
           className="w-full h-full border-0"
           title={material.title}
+          onLoad={() => console.log('PDF iframe loaded')}
+          onError={(e) => console.error('PDF iframe error:', e)}
         />
       );
     }
 
     if (material.file_type.startsWith('image/')) {
+      console.log('Rendering image with URL:', fileUrl);
       return (
         <div className="flex justify-center items-center h-full p-4">
           <img
             src={fileUrl}
             alt={material.title}
             className="max-w-full max-h-full object-contain"
+            onLoad={() => console.log('Image loaded')}
+            onError={(e) => console.error('Image error:', e)}
           />
         </div>
       );
     }
 
     // For other file types, show a preview message
+    console.log('Showing download option for file type:', material.file_type);
     return (
       <div className="flex flex-col justify-center items-center h-full p-8 text-center">
         {getFileIcon(material.file_type)}
@@ -152,6 +170,9 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
               </Button>
             </div>
           </DialogTitle>
+          <DialogDescription>
+            File viewer for {material?.file_name} ({material?.file_type})
+          </DialogDescription>
         </DialogHeader>
         
         <div className="flex-1 p-6 pt-0">
