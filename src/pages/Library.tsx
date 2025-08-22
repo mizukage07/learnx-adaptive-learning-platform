@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Navigation } from "@/components/ui/navigation";
-import { FileText, Download, Trash2, BookOpen, Search, Filter } from "lucide-react";
+import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -112,6 +112,25 @@ const Library = () => {
       console.error('Error downloading file:', error);
       toast({
         title: "Download failed",
+        description: "Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleView = async (material: Material) => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('materials')
+        .createSignedUrl(material.file_path, 3600); // 1 hour expiry
+
+      if (error) throw error;
+
+      window.open(data.signedUrl, '_blank');
+    } catch (error) {
+      console.error('Error viewing file:', error);
+      toast({
+        title: "View failed",
         description: "Please try again.",
         variant: "destructive"
       });
@@ -292,11 +311,18 @@ const Library = () => {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => handleDownload(material)}
+                      onClick={() => handleView(material)}
                       className="flex-1"
                     >
-                      <Download className="w-3 h-3 mr-1" />
-                      Download
+                      <Eye className="w-3 h-3 mr-1" />
+                      View
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDownload(material)}
+                    >
+                      <Download className="w-3 h-3" />
                     </Button>
                     <Button
                       size="sm"
