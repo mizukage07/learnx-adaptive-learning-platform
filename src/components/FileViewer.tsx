@@ -1,9 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Download, X, FileText, Image, File } from "lucide-react";
+import { Download, X, FileText, Image, File, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import * as pdfjsLib from 'pdfjs-dist';
+import 'pdfjs-dist/web/pdf_viewer.css';
+
+// Set up PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 interface Material {
   id: string;
@@ -24,16 +29,70 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
   const { toast } = useToast();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [scale, setScale] = useState(1.2);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (material && open) {
       loadFile();
     } else {
       cleanupUrl();
+      setPdfDoc(null);
+      setCurrentPage(1);
+      setTotalPages(0);
     }
     
-    return () => cleanupUrl();
+    return () => {
+      cleanupUrl();
+      setPdfDoc(null);
+    };
   }, [material, open]);
+
+  useEffect(() => {
+    if (pdfDoc && material?.file_type === 'application/pdf') {
+      renderPdfPage(currentPage);
+    }
+  }, [pdfDoc, currentPage, scale]);
+
+  const loadPdf = async (arrayBuffer: ArrayBuffer) => {
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      setPdfDoc(pdf);
+      setTotalPages(pdf.numPages);
+      setCurrentPage(1);
+      console.log('PDF loaded with', pdf.numPages, 'pages');
+    } catch (error) {
+      console.error('Error loading PDF with PDF.js:', error);
+      throw error;
+    }
+  };
+
+  const renderPdfPage = async (pageNum: number) => {
+    if (!pdfDoc || !canvasRef.current) return;
+
+    try {
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+
+      const renderContext = {
+        canvasContext: context,
+        viewport: viewport
+      };
+
+      await page.render(renderContext).promise;
+      console.log('PDF page', pageNum, 'rendered successfully');
+    } catch (error) {
+      console.error('Error rendering PDF page:', error);
+    }
+  };
 
   const cleanupUrl = () => {
     if (fileUrl) {
@@ -61,6 +120,12 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
       const url = URL.createObjectURL(data);
       console.log('Created blob URL:', url);
       setFileUrl(url);
+
+      // For PDFs, also load with PDF.js
+      if (material.file_type === 'application/pdf') {
+        const arrayBuffer = await data.arrayBuffer();
+        await loadPdf(arrayBuffer);
+      }
     } catch (error) {
       console.error('Error loading file:', error);
       toast({
@@ -98,38 +163,74 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
     }
 
     if (material.file_type === 'application/pdf') {
-      console.log('Rendering PDF with URL:', fileUrl);
+      console.log('Rendering PDF with PDF.js, pages:', totalPages);
       return (
         <div className="w-full h-full flex flex-col">
-          <embed
-            src={fileUrl}
-            type="application/pdf"
-            className="w-full flex-1"
-            onLoad={() => console.log('PDF embed loaded')}
-            onError={(e) => console.error('PDF embed error:', e)}
-          />
-          <div className="p-4 border-t bg-muted/20">
-            <p className="text-sm text-muted-foreground mb-2">
-              PDF not displaying? Try opening in a new tab or downloading the file.
-            </p>
-            <div className="flex gap-2">
-              <Button 
-                size="sm" 
-                variant="outline"
-                onClick={() => window.open(fileUrl, '_blank')}
-              >
-                Open in New Tab
-              </Button>
-              <Button 
-                size="sm" 
-                variant="outline"
-                onClick={handleDownload}
-              >
-                <Download className="w-4 h-4 mr-2" />
-                Download
-              </Button>
-            </div>
+          <div className="flex-1 overflow-auto flex justify-center items-center p-4">
+            <canvas 
+              ref={canvasRef}
+              className="max-w-full max-h-full border border-border rounded shadow-sm"
+            />
           </div>
+          
+          {/* PDF Controls */}
+          {totalPages > 0 && (
+            <div className="p-4 border-t bg-muted/20 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                  disabled={currentPage <= 1}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Previous
+                </Button>
+                
+                <span className="text-sm text-muted-foreground">
+                  Page {currentPage} of {totalPages}
+                </span>
+                
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                  disabled={currentPage >= totalPages}
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setScale(Math.max(0.5, scale - 0.2))}
+                >
+                  Zoom Out
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  {Math.round(scale * 100)}%
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setScale(Math.min(3, scale + 0.2))}
+                >
+                  Zoom In
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownload}
+                >
+                  <Download className="w-4 h-4 mr-2" />
+                  Download
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
