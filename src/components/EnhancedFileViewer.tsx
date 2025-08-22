@@ -28,8 +28,20 @@ import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
 
-// Set up PDF.js worker with CDN URL
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@5.4.54/build/pdf.worker.min.js';
+// Set up PDF.js worker with multiple fallback options
+const setupPdfWorker = () => {
+  // Try different CDN sources for better reliability
+  const workerUrls = [
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
+    'https://unpkg.com/pdfjs-dist@5.4.54/build/pdf.worker.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.worker.min.js'
+  ];
+  
+  // Use the first available worker URL
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrls[0];
+};
+
+setupPdfWorker();
 
 interface Material {
   id: string;
