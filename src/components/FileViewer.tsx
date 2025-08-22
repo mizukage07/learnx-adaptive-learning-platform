@@ -98,15 +98,39 @@ const FileViewer = ({ material, open, onClose }: FileViewerProps) => {
     }
 
     if (material.file_type === 'application/pdf') {
-      console.log('Rendering PDF iframe with URL:', fileUrl);
+      console.log('Rendering PDF with URL:', fileUrl);
       return (
-        <iframe
-          src={`${fileUrl}#toolbar=1&navpanes=1&scrollbar=1`}
-          className="w-full h-full border-0"
-          title={material.title}
-          onLoad={() => console.log('PDF iframe loaded')}
-          onError={(e) => console.error('PDF iframe error:', e)}
-        />
+        <div className="w-full h-full flex flex-col">
+          <embed
+            src={fileUrl}
+            type="application/pdf"
+            className="w-full flex-1"
+            onLoad={() => console.log('PDF embed loaded')}
+            onError={(e) => console.error('PDF embed error:', e)}
+          />
+          <div className="p-4 border-t bg-muted/20">
+            <p className="text-sm text-muted-foreground mb-2">
+              PDF not displaying? Try opening in a new tab or downloading the file.
+            </p>
+            <div className="flex gap-2">
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={() => window.open(fileUrl, '_blank')}
+              >
+                Open in New Tab
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={handleDownload}
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Download
+              </Button>
+            </div>
+          </div>
+        </div>
       );
     }
 
