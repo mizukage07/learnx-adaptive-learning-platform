@@ -1,9 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
-import * as pdfjsLib from 'https://esm.sh/pdfjs-dist@4.8.69';
-
-// Configure PDF.js worker for server environment
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@4.8.69/build/pdf.worker.min.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,7 +17,7 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    const { materialId } = await req.json();
+    const { materialId, extractedText: clientExtractedText } = await req.json();
 
     if (!materialId) {
       throw new Error('Material ID is required');
@@ -36,24 +32,33 @@ serve(async (req) => {
 
     if (materialError) throw materialError;
 
-    // Download file from storage
-    const { data: fileData, error: downloadError } = await supabase.storage
-      .from('materials')
-      .download(material.file_path);
+    // Download file from storage for non-PDF text extraction
+    let fileData = null;
+    let downloadError = null;
+    
+    try {
+      const result = await supabase.storage
+        .from('materials')
+        .download(material.file_path);
+      
+      fileData = result.data;
+      downloadError = result.error;
+    } catch (error) {
+      console.log('File download failed, will use client-provided text only');
+    }
 
-    if (downloadError) throw downloadError;
-
-    let extractedText = '';
+    let extractedText = clientExtractedText || '';
     let wordCount = 0;
 
-    // Extract text based on file type
-    if (material.file_type === 'application/pdf') {
-      extractedText = await extractPdfText(fileData);
-    } else if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
-      extractedText = await fileData.text();
-    } else if (material.file_type?.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
-      // For Word documents - would need mammoth.js in a real implementation
-      extractedText = 'Word document processing not implemented in edge function yet';
+    // If no client-provided text, try server-side extraction for non-PDF files
+    if (!extractedText && fileData && !downloadError) {
+      if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
+        try {
+          extractedText = await fileData.text();
+        } catch (error) {
+          console.error('Error extracting text:', error);
+        }
+      }
     }
 
     if (extractedText) {
@@ -103,28 +108,8 @@ serve(async (req) => {
   }
 });
 
-async function extractPdfText(fileData: Blob): Promise<string> {
-  try {
-    const arrayBuffer = await fileData.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-    
-    let fullText = '';
-    
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const textContent = await page.getTextContent();
-      const pageText = textContent.items
-        .map((item: any) => item.str)
-        .join(' ');
-      fullText += pageText + '\n\n';
-    }
-    
-    return fullText.trim();
-  } catch (error) {
-    console.error('Error extracting PDF text:', error);
-    return '';
-  }
-}
+// PDF text extraction is now handled on the client-side
+// This function is no longer needed
 
 async function generateAISummary(text: string): Promise<string> {
   if (!text || text.length < 100) return '';

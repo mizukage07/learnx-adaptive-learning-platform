@@ -141,8 +141,25 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
 
     setProcessing(true);
     try {
+      let extractedText = '';
+      
+      // Extract text based on file type
+      if (material.file_type === 'application/pdf' && pdfDoc) {
+        // Extract PDF text on the frontend using PDF.js
+        extractedText = await extractPdfText();
+      } else if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
+        // For text files, let the server handle extraction
+        extractedText = '';
+      } else if (material.file_type?.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
+        // Extract Word document text
+        extractedText = await extractWordText();
+      }
+
       const { data, error } = await supabase.functions.invoke('process-material', {
-        body: { materialId: material.id }
+        body: { 
+          materialId: material.id,
+          extractedText: extractedText
+        }
       });
 
       if (error) throw error;
@@ -150,7 +167,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       if (data) {
         setMaterialData(prev => ({
           ...prev!,
-          extracted_text: data.extractedText,
+          extracted_text: data.extractedText || extractedText,
           ai_summary: data.aiSummary,
           key_concepts: data.keyConcepts,
           word_count: data.wordCount,
@@ -171,6 +188,42 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       });
     } finally {
       setProcessing(false);
+    }
+  };
+
+  const extractPdfText = async (): Promise<string> => {
+    if (!pdfDoc) return '';
+    
+    try {
+      let fullText = '';
+      
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map((item: any) => item.str)
+          .join(' ');
+        fullText += pageText + '\n\n';
+      }
+      
+      return fullText.trim();
+    } catch (error) {
+      console.error('Error extracting PDF text:', error);
+      return '';
+    }
+  };
+
+  const extractWordText = async (): Promise<string> => {
+    if (!fileUrl) return '';
+    
+    try {
+      const response = await fetch(fileUrl);
+      const arrayBuffer = await response.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      return result.value;
+    } catch (error) {
+      console.error('Error extracting Word text:', error);
+      return '';
     }
   };
 
