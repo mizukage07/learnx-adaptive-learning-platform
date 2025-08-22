@@ -860,7 +860,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   return (
     <>
       <Dialog open={open} onOpenChange={onClose}>
-        <DialogContent className="max-w-7xl w-[95vw] h-[90vh] p-0">
+        <DialogContent className="max-w-7xl w-[95vw] h-[90vh] p-0" aria-describedby="file-viewer-content">
           <DialogHeader className="p-6 pb-0">
             <DialogTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
