@@ -44,8 +44,6 @@ interface Material {
   word_count?: number;
   reading_time_minutes?: number;
   processing_status?: string;
-  conversion_status?: string;
-  converted_file_path?: string;
 }
 
 interface EnhancedFileViewerProps {
@@ -310,33 +308,23 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     try {
       console.log(`Loading file for material: ${material.id}`);
       
-      // Determine which file to load - prioritize converted Word over PDF
-      const isConvertedPdf = material.file_type === 'application/pdf' && 
-                            material.conversion_status === 'completed' && 
-                            material.converted_file_path;
-      
-      const filePathToUse = isConvertedPdf ? material.converted_file_path : material.file_path;
-      const effectiveFileType = isConvertedPdf ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : material.file_type;
-      
-      console.log(`Using ${isConvertedPdf ? 'converted Word' : 'original'} file: ${filePathToUse}`);
-
       const { data, error } = await supabase.storage
         .from('materials')
-        .download(filePathToUse);
+        .download(material.file_path);
 
       if (error) throw error;
 
       const url = URL.createObjectURL(data);
       setFileUrl(url);
 
-      // Handle different file types based on effective type
-      if (effectiveFileType === 'application/pdf') {
+      // Handle different file types
+      if (material.file_type === 'application/pdf') {
         const arrayBuffer = await data.arrayBuffer();
         await loadPdf(arrayBuffer);
-      } else if (effectiveFileType?.includes('wordprocessingml') || effectiveFileType?.includes('msword')) {
-        // For Word documents (including converted ones), we'll use the WordDocumentViewer
+      } else if (material.file_type?.includes('wordprocessingml') || material.file_type?.includes('msword')) {
+        // For Word documents, we'll use the WordDocumentViewer
         // The text extraction will be handled by the process-material function
-      } else if (effectiveFileType?.startsWith('text/')) {
+      } else if (material.file_type?.startsWith('text/')) {
         const text = await data.text();
         // Store extracted text for display
       }
@@ -476,14 +464,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   const renderOriginalView = () => {
     if (!fileUrl || !material) return null;
 
-    // Determine effective file type - prioritize converted Word over PDF
-    const isConvertedPdf = material.file_type === 'application/pdf' && 
-                          material.conversion_status === 'completed' && 
-                          material.converted_file_path;
-    
-    const effectiveFileType = isConvertedPdf ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : material.file_type;
-
-    if (effectiveFileType === 'application/pdf') {
+    if (material.file_type === 'application/pdf') {
       return (
         <div className="w-full h-full flex flex-col">
           <div className="flex-1 overflow-auto flex justify-center items-center p-4">
@@ -546,7 +527,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       );
     }
 
-    if (effectiveFileType.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
+    if (material.file_type.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
       return (
         <WordDocumentViewer
           fileUrl={fileUrl}
@@ -559,7 +540,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       );
     }
 
-    if (effectiveFileType.startsWith('image/')) {
+    if (material.file_type.startsWith('image/')) {
       return (
         <div className="flex justify-center items-center h-full p-4">
           <img

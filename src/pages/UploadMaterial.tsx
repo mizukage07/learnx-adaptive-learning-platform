@@ -106,49 +106,17 @@ const UploadMaterial = () => {
           file_name: selectedFile.name,
           file_path: filePath,
           file_size: selectedFile.size,
-          file_type: selectedFile.type,
-          conversion_status: selectedFile.type === 'application/pdf' ? 'pending' : 'not_needed'
+          file_type: selectedFile.type
         })
         .select()
         .single();
 
       if (dbError) throw dbError;
 
-      // If it's a PDF, trigger conversion to Word
-      if (selectedFile.type === 'application/pdf' && materialData) {
-        try {
-          console.log('Triggering PDF to Word conversion for:', materialData.id);
-          
-          // Use built-in PDF to Word conversion
-          const { convertPdfToWord } = await import('@/utils/pdfToWordConverter');
-          const result = await convertPdfToWord(
-            materialData.id,
-            filePath,
-            selectedFile.name
-          );
-          
-          if (!result.success) {
-            console.error('PDF conversion failed:', result.error);
-            // Update status to failed but don't block the upload
-            await supabase
-              .from('materials')
-              .update({ conversion_status: 'failed' })
-              .eq('id', materialData.id);
-          }
-        } catch (conversionError) {
-          console.error('Error starting conversion:', conversionError);
-          await supabase
-            .from('materials')
-            .update({ conversion_status: 'failed' })
-            .eq('id', materialData.id);
-        }
-      }
 
       toast({
         title: "Material uploaded successfully!",
-        description: selectedFile.type === 'application/pdf' 
-          ? "Your PDF is being converted to Word format for enhanced features."
-          : "Your study material has been saved."
+        description: "Your study material has been saved."
       });
 
       navigate('/library');

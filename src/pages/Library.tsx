@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Navigation } from "@/components/ui/navigation";
-import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import EnhancedFileViewer from "@/components/EnhancedFileViewer";
@@ -27,8 +27,6 @@ interface Material {
   word_count?: number;
   reading_time_minutes?: number;
   processing_status?: string;
-  conversion_status?: string;
-  converted_file_path?: string;
 }
 
 const Library = () => {
@@ -303,28 +301,6 @@ const Library = () => {
                       <BookOpen className="h-3 w-3" />
                       {material.flashcard_count || 0} flashcard(s)
                     </div>
-                    {material.file_type === 'application/pdf' && (
-                      <div className="flex items-center gap-1">
-                        {material.conversion_status === 'pending' && (
-                          <>
-                            <Loader2 className="h-3 w-3 animate-spin text-yellow-500" />
-                            <span className="text-yellow-600">Converting to Word...</span>
-                          </>
-                        )}
-                        {material.conversion_status === 'completed' && (
-                          <>
-                            <CheckCircle2 className="h-3 w-3 text-green-500" />
-                            <span className="text-green-600">Enhanced features ready</span>
-                          </>
-                        )}
-                        {material.conversion_status === 'failed' && (
-                          <>
-                            <AlertCircle className="h-3 w-3 text-red-500" />
-                            <span className="text-red-600">Conversion failed</span>
-                          </>
-                        )}
-                      </div>
-                    )}
                   </div>
                   <div className="flex gap-2">
                     <Button
