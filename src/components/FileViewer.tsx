@@ -6,12 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import * as pdfjsLib from 'pdfjs-dist';
 
-// Set up PDF.js worker - try CDN fallback if local fails
-console.log('Setting PDF.js worker source...');
-const workerUrl = `${window.location.origin}/pdf.worker.min.js`;
-console.log('Worker URL:', workerUrl);
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
-
 interface Material {
   id: string;
   title: string;

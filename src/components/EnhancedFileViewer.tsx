@@ -28,12 +28,6 @@ import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
 
-// Set up PDF.js worker - try CDN fallback if local fails
-console.log('Setting PDF.js worker source...');
-const workerUrl = `${window.location.origin}/pdf.worker.min.js`;
-console.log('Worker URL:', workerUrl);
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
-
 interface Material {
   id: string;
   title: string;
@@ -347,21 +341,13 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
 
   const loadPdf = async (arrayBuffer: ArrayBuffer) => {
     try {
-      console.log('Loading PDF with array buffer size:', arrayBuffer.byteLength);
-      console.log('PDF.js worker source:', pdfjsLib.GlobalWorkerOptions.workerSrc);
-      
       const loadingTask = pdfjsLib.getDocument({ 
         data: arrayBuffer,
-        verbosity: 1 // Enable more logging to debug
+        verbosity: 0
       });
-      
-      loadingTask.onProgress = (progress: any) => {
-        console.log('PDF loading progress:', progress);
-      };
       
       const pdf = await loadingTask.promise;
       
-      console.log('PDF loaded successfully. Pages:', pdf.numPages);
       setPdfDoc(pdf);
       setTotalPages(pdf.numPages);
       setCurrentPage(1);
@@ -370,30 +356,9 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     } catch (error) {
       console.error('Error loading PDF:', error);
       
-      // Try fallback to CDN worker if local worker fails
-      if (error instanceof Error && error.message.includes('worker')) {
-        console.log('Attempting to use CDN worker as fallback...');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        
-        try {
-          const retryTask = pdfjsLib.getDocument({ 
-            data: arrayBuffer,
-            verbosity: 1 
-          });
-          const retryPdf = await retryTask.promise;
-          console.log('PDF loaded successfully with CDN worker. Pages:', retryPdf.numPages);
-          setPdfDoc(retryPdf);
-          setTotalPages(retryPdf.numPages);
-          setCurrentPage(1);
-          return retryPdf;
-        } catch (retryError) {
-          console.error('CDN worker also failed:', retryError);
-        }
-      }
-      
       toast({
         title: "PDF Loading Error",
-        description: "Failed to load PDF. The file may be corrupted, password-protected, or there's a worker loading issue.",
+        description: "Failed to load PDF. The file may be corrupted or password-protected.",
         variant: "destructive"
       });
       throw error;
