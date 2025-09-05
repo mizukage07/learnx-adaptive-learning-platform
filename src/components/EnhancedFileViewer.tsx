@@ -12,21 +12,22 @@ import {
   FileText, 
   Image, 
   File, 
-  ChevronLeft, 
-  ChevronRight,
   Play,
   Pause,
   BookOpen,
   Brain,
   Search,
   Volume2,
-  Loader2
+  Loader2,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import * as pdfjsLib from 'pdfjs-dist';
 import * as mammoth from 'mammoth';
 import WordDocumentViewer from './WordDocumentViewer';
+import ContinuousPdfViewer, { ContinuousPdfViewerRef } from './ContinuousPdfViewer';
 
 interface Material {
   id: string;
@@ -56,16 +57,16 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
-  const [pdfDoc, setPdfDoc] = useState<any>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [scale, setScale] = useState(1.2);
   const [viewMode, setViewMode] = useState<ViewMode>('original');
   const [materialData, setMaterialData] = useState<Material | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [useNativePdfViewer, setUseNativePdfViewer] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [foundPage, setFoundPage] = useState<number | null>(null);
+  const [pageInput, setPageInput] = useState('');
   const audioRef = useRef<HTMLAudioElement>(null);
+  const pdfViewerRef = useRef<ContinuousPdfViewerRef>(null);
 
   useEffect(() => {
     if (material && open) {
@@ -81,11 +82,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     };
   }, [material, open]);
 
-  useEffect(() => {
-    if (pdfDoc && viewMode === 'original' && material?.file_type === 'application/pdf') {
-      renderPdfPage(currentPage);
-    }
-  }, [pdfDoc, currentPage, scale, viewMode]);
+  // PDF rendering is now handled by ContinuousPdfViewer
 
   const cleanupResources = () => {
     if (fileUrl) {
@@ -96,10 +93,10 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       URL.revokeObjectURL(audioUrl);
       setAudioUrl(null);
     }
-    setPdfDoc(null);
-    setCurrentPage(1);
-    setTotalPages(0);
     setIsPlaying(false);
+    setSearchQuery('');
+    setFoundPage(null);
+    setPageInput('');
   };
 
   const checkProcessingStatus = async () => {
@@ -151,19 +148,14 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       
       // Extract text based on file type with better error handling
       if (material.file_type === 'application/pdf') {
-        if (!pdfDoc) {
-          // Try to load PDF if not already loaded
-          await loadFile();
-          if (!pdfDoc) throw new Error('PDF not loaded');
-        }
-        
         progressToast.update({
           title: "Processing Material",
           description: "Extracting text from PDF..."
         });
         
-        extractedText = await extractPdfText();
-        console.log('Extracted PDF text length:', extractedText.length);
+        // Text extraction will be handled by the server-side function
+        extractedText = '';
+        console.log('PDF text extraction delegated to server');
         
       } else if (material.file_type?.includes('text/') || material.file_type === 'application/rtf') {
         progressToast.update({
@@ -237,52 +229,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     }
   };
 
-  const extractPdfText = async (): Promise<string> => {
-    if (!pdfDoc) {
-      console.warn('PDF document not loaded');
-      return '';
-    }
-    
-    try {
-      let fullText = '';
-      const numPages = pdfDoc.numPages;
-      console.log(`Extracting text from ${numPages} pages`);
-      
-      for (let i = 1; i <= numPages; i++) {
-        try {
-          const page = await pdfDoc.getPage(i);
-          const textContent = await page.getTextContent();
-          
-          if (textContent.items && textContent.items.length > 0) {
-            const pageText = textContent.items
-              .filter((item: any) => item.str && typeof item.str === 'string')
-              .map((item: any) => item.str.trim())
-              .filter(str => str.length > 0)
-              .join(' ');
-            
-            if (pageText.length > 0) {
-              fullText += pageText + '\n\n';
-            }
-          }
-        } catch (pageError) {
-          console.error(`Error extracting text from page ${i}:`, pageError);
-          // Continue with other pages
-        }
-      }
-      
-      const finalText = fullText.trim();
-      console.log('Total extracted text length:', finalText.length);
-      
-      if (finalText.length === 0) {
-        console.warn('No text extracted from PDF - may be image-based or encrypted');
-      }
-      
-      return finalText;
-    } catch (error) {
-      console.error('Error extracting PDF text:', error);
-      return '';
-    }
-  };
+  // PDF text extraction is now handled by server-side processing
 
   const extractWordText = async (): Promise<string> => {
     if (!fileUrl) return '';
@@ -314,17 +261,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       const url = URL.createObjectURL(data);
       setFileUrl(url);
 
-      // Handle different file types
-      if (material.file_type === 'application/pdf') {
-        const arrayBuffer = await data.arrayBuffer();
-        await loadPdf(arrayBuffer);
-      } else if (material.file_type?.includes('wordprocessingml') || material.file_type?.includes('msword')) {
-        // For Word documents, we'll use the WordDocumentViewer
-        // The text extraction will be handled by the process-material function
-      } else if (material.file_type?.startsWith('text/')) {
-        const text = await data.text();
-        // Store extracted text for display
-      }
+      // File URL is now ready for all file types
 
     } catch (error) {
       console.error('Error loading file:', error);
@@ -339,53 +276,20 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
     }
   };
 
-  const loadPdf = async (arrayBuffer: ArrayBuffer) => {
-    try {
-      const loadingTask = pdfjsLib.getDocument({ 
-        data: arrayBuffer,
-        verbosity: 0
-      });
-      
-      const pdf = await loadingTask.promise;
-      
-      setPdfDoc(pdf);
-      setTotalPages(pdf.numPages);
-      setCurrentPage(1);
-      
-      return pdf;
-    } catch (error) {
-      console.error('Error loading PDF:', error);
-      
-      toast({
-        title: "PDF Loading Error",
-        description: "Failed to load PDF. The file may be corrupted or password-protected.",
-        variant: "destructive"
-      });
-      throw error;
-    }
+  // PDF loading and rendering is now handled by ContinuousPdfViewer
+
+  const handleFindNext = async () => {
+    if (!searchQuery.trim()) return;
+    const result = await pdfViewerRef.current?.findNext(searchQuery.trim());
+    setFoundPage(result?.page ?? null);
   };
 
-  const renderPdfPage = async (pageNum: number) => {
-    if (!pdfDoc || !canvasRef.current) return;
-
-    try {
-      const page = await pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale });
-      
-      const canvas = canvasRef.current;
-      const context = canvas.getContext('2d');
-      canvas.height = viewport.height;
-      canvas.width = viewport.width;
-
-      const renderContext = {
-        canvasContext: context,
-        viewport: viewport
-      };
-
-      await page.render(renderContext).promise;
-    } catch (error) {
-      console.error('Error rendering PDF page:', error);
-    }
+  const handleGoToPage = () => {
+    const pageNumber = Number(pageInput);
+    if (!pageNumber || pageNumber < 1) return;
+    const maxPages = pdfViewerRef.current?.getNumPages?.() ?? 0;
+    if (pageNumber > maxPages) return;
+    pdfViewerRef.current?.scrollToPage(pageNumber);
   };
 
   const handleTextToSpeech = async (text: string) => {
@@ -461,62 +365,68 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
 
     if (material.file_type === 'application/pdf') {
       return (
-        <div className="w-full h-full flex flex-col">
-          <div className="flex-1 overflow-auto flex justify-center items-center p-4">
-            <canvas 
-              ref={canvasRef}
-              className="max-w-full max-h-full border border-border rounded shadow-sm"
-            />
-          </div>
-          
-          {totalPages > 0 && (
-            <div className="p-4 border-t bg-muted/20 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage <= 1}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  Previous
-                </Button>
-                
-                <span className="text-sm text-muted-foreground">
-                  Page {currentPage} of {totalPages}
-                </span>
-                
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                  disabled={currentPage >= totalPages}
-                >
-                  Next
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setScale(Math.max(0.5, scale - 0.2))}
-                >
-                  Zoom Out
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  {Math.round(scale * 100)}%
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setScale(Math.min(3, scale + 0.2))}
-                >
-                  Zoom In
-                </Button>
-              </div>
+        <div className="space-y-4">
+          {/* PDF Toolbar */}
+          <div className="flex flex-wrap items-center gap-3 p-3 border border-border rounded-lg bg-muted/30">
+            <div className="flex items-center gap-2 mr-auto">
+              <span className="text-sm font-medium truncate max-w-[300px]" title={material?.file_name}>
+                {material?.file_name || 'Document'}
+              </span>
+              {foundPage && (
+                <Badge variant="secondary" className="text-xs">
+                  Found on page {foundPage}
+                </Badge>
+              )}
             </div>
+            
+            <div className="flex items-center gap-2">
+              {/* Search */}
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Find text..."
+                className="h-9 w-40 rounded-md border border-input bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
+              />
+              <Button variant="outline" size="sm" onClick={handleFindNext}>
+                Find
+              </Button>
+              
+              {/* Go to page */}
+              <input
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+                placeholder="Page #"
+                type="number"
+                className="h-9 w-20 rounded-md border border-input bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
+              />
+              <Button variant="outline" size="sm" onClick={handleGoToPage}>
+                Go
+              </Button>
+              
+              {/* Native viewer toggle */}
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={useNativePdfViewer}
+                  onChange={(e) => setUseNativePdfViewer(e.target.checked)}
+                  className="rounded"
+                />
+                Native
+              </label>
+            </div>
+          </div>
+
+          {/* PDF Content */}
+          {useNativePdfViewer ? (
+            <div className="overflow-hidden rounded-lg border border-border">
+              <iframe 
+                src={fileUrl} 
+                className="w-full h-[70vh] bg-background" 
+                title="PDF (native viewer)" 
+              />
+            </div>
+          ) : (
+            <ContinuousPdfViewer ref={pdfViewerRef} fileUrl={fileUrl} />
           )}
         </div>
       );
@@ -789,42 +699,10 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
             </Card>
           </div>
 
-          <div className="bg-muted/20 rounded-md overflow-hidden">
-            {viewMode === 'study' && material?.file_type === 'application/pdf' && (
-              <div className="h-full flex flex-col">
-                <div className="flex-1 overflow-auto flex justify-center items-center p-2">
-                  <canvas 
-                    ref={canvasRef}
-                    className="max-w-full max-h-full border border-border rounded shadow-sm"
-                    style={{ transform: 'scale(0.8)' }}
-                  />
-                </div>
-                
-                {totalPages > 0 && (
-                  <div className="p-2 border-t bg-muted/20 flex items-center justify-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage <= 1}
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </Button>
-                    
-                    <span className="text-xs text-muted-foreground">
-                      {currentPage}/{totalPages}
-                    </span>
-                    
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                      disabled={currentPage >= totalPages}
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
+          <div className="bg-muted/20 rounded-md overflow-hidden h-96">
+            {viewMode === 'study' && material?.file_type === 'application/pdf' && fileUrl && (
+              <div className="h-full">
+                <ContinuousPdfViewer ref={pdfViewerRef} fileUrl={fileUrl} />
               </div>
             )}
           </div>
