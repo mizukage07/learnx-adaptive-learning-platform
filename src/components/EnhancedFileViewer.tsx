@@ -770,7 +770,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
                   </TabsTrigger>
                 </TabsList>
                 
-                <div className="flex-1 bg-muted/10 rounded-md overflow-hidden">
+                <div className="flex-1 bg-muted/10 rounded-md overflow-auto">
                   <TabsContent value="original" className="h-full m-0">
                     {renderOriginalView()}
                   </TabsContent>
