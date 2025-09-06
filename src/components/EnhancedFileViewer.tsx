@@ -20,7 +20,9 @@ import {
   Volume2,
   Loader2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -65,8 +67,10 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   const [searchQuery, setSearchQuery] = useState('');
   const [foundPage, setFoundPage] = useState<number | null>(null);
   const [pageInput, setPageInput] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const pdfViewerRef = useRef<ContinuousPdfViewerRef>(null);
+  const fsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (material && open) {
@@ -81,6 +85,42 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       cleanupResources();
     };
   }, [material, open]);
+
+  // keep UI in sync with browser fullscreen changes
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    // Safari prefix (harmless elsewhere)
+    // @ts-ignore
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      // @ts-ignore
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
+
+  const enterFullscreen = async () => {
+    const el = fsRef.current;
+    if (!el) return;
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      // @ts-ignore - Safari
+      else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+    } catch (e) {
+      console.error('Failed to enter fullscreen:', e);
+    }
+  };
+
+  const exitFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      // @ts-ignore - Safari
+      else if (document.webkitFullscreenElement) await document.webkitExitFullscreen();
+    } catch (e) {
+      console.error('Failed to exit fullscreen:', e);
+    }
+  };
 
   // PDF rendering is now handled by ContinuousPdfViewer
 
@@ -714,86 +754,106 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   return (
     <>
       <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent
-        className="max-w-7xl w-[95vw] h-[90vh] p-0 flex flex-col overflow-hidden"
-        aria-describedby="file-viewer-content"
-      >
-          <DialogHeader className="p-6 pb-0">
-            <DialogTitle className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {material && getFileIcon(material.file_type)}
-                <span className="truncate">{material?.title}</span>
-                {processing && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDownload}
-                  disabled={!fileUrl}
-                >
-                  <Download className="w-4 h-4 mr-2" />
-                  Download
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onClose}
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="flex-1 min-h-0 p-6 pt-0 flex flex-col">
-            {loading ? (
-              <div className="flex justify-center items-center h-full">
-                <Loader2 className="w-8 h-8 animate-spin mr-2" />
-                <p>Loading file...</p>
-              </div>
-            ) : (
-              <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} className="flex-1 min-h-0 flex flex-col">
-                <TabsList className="grid w-full grid-cols-4 mb-4">
-                  <TabsTrigger value="original" className="flex items-center gap-2">
-                    <File className="w-4 h-4" />
-                    Original
-                  </TabsTrigger>
-                  <TabsTrigger value="text" className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4" />
-                    Text
-                  </TabsTrigger>
-                  <TabsTrigger value="summary" className="flex items-center gap-2">
-                    <Brain className="w-4 h-4" />
-                    Summary
-                  </TabsTrigger>
-                  <TabsTrigger value="study" className="flex items-center gap-2">
-                    <Search className="w-4 h-4" />
-                    Study Mode
-                  </TabsTrigger>
-                </TabsList>
-                
-                <div className="flex-1 min-h-0 rounded-md bg-muted/10">
-                  <div className="h-full overflow-auto rounded-md overscroll-contain">
-                    <TabsContent value="original" className="h-full m-0">
-                      {renderOriginalView()}
-                    </TabsContent>
+        <DialogContent
+          className="max-w-7xl w-[95vw] h-[90vh] p-0 flex flex-col overflow-hidden"
+          aria-describedby="file-viewer-content"
+        >
+          {/* Wrap header + body so this exact area goes fullscreen */}
+          <div ref={fsRef} className="h-full flex flex-col">
+            <DialogHeader className="p-6 pb-0">
+              <DialogTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {material && getFileIcon(material.file_type)}
+                  <span className="truncate">{material?.title}</span>
+                  {processing && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+                </div>
 
-                    <TabsContent value="text" className="h-full m-0">
-                      {renderTextView()}
-                    </TabsContent>
+                <div className="flex items-center gap-2">
+                  {/* NEW: Fullscreen toggle */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+                    title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="w-4 h-4 mr-2" />
+                        Exit Full Screen
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-4 h-4 mr-2" />
+                        Full Screen
+                      </>
+                    )}
+                  </Button>
 
-                    <TabsContent value="summary" className="h-full m-0">
-                      {renderSummaryView()}
-                    </TabsContent>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDownload}
+                    disabled={!fileUrl}
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    Download
+                  </Button>
 
-                     <TabsContent value="study" className="h-full m-0">
-                       {renderStudyView()}
-                     </TabsContent>
-                   </div>
-                 </div>
-              </Tabs>
-            )}
+                  <Button variant="outline" size="sm" onClick={onClose}>
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              </DialogTitle>
+            </DialogHeader>
+            
+            {/* BODY */}
+            <div className="flex-1 min-h-0 p-6 pt-0 flex flex-col">
+              {loading ? (
+                <div className="flex justify-center items-center h-full">
+                  <Loader2 className="w-8 h-8 animate-spin mr-2" />
+                  <p>Loading file...</p>
+                </div>
+              ) : (
+                <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} className="flex-1 min-h-0 flex flex-col">
+                  <TabsList className="grid w-full grid-cols-4 mb-4">
+                    <TabsTrigger value="original" className="flex items-center gap-2">
+                      <File className="w-4 h-4" />
+                      Original
+                    </TabsTrigger>
+                    <TabsTrigger value="text" className="flex items-center gap-2">
+                      <BookOpen className="w-4 h-4" />
+                      Text
+                    </TabsTrigger>
+                    <TabsTrigger value="summary" className="flex items-center gap-2">
+                      <Brain className="w-4 h-4" />
+                      Summary
+                    </TabsTrigger>
+                    <TabsTrigger value="study" className="flex items-center gap-2">
+                      <Search className="w-4 h-4" />
+                      Study Mode
+                    </TabsTrigger>
+                  </TabsList>
+
+                  {/* Scrollable area for tab content */}
+                  <div className="flex-1 min-h-0 rounded-md bg-muted/10">
+                    <div className="h-full overflow-auto rounded-md overscroll-contain">
+                      <TabsContent value="original" className="h-full m-0">
+                        {renderOriginalView()}
+                      </TabsContent>
+                      <TabsContent value="text" className="h-full m-0">
+                        {renderTextView()}
+                      </TabsContent>
+                      <TabsContent value="summary" className="h-full m-0">
+                        {renderSummaryView()}
+                      </TabsContent>
+                      <TabsContent value="study" className="h-full m-0">
+                        {renderStudyView()}
+                      </TabsContent>
+                    </div>
+                  </div>
+                </Tabs>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
