@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { Minus, Plus, ZoomIn } from 'lucide-react';
+import { Minus, Plus, ZoomIn, Maximize, Square } from 'lucide-react';
 
 interface ContinuousPdfViewerProps {
   fileUrl: string;
@@ -13,14 +13,18 @@ interface ContinuousPdfViewerRef {
   findNext: (query: string) => Promise<{ page: number } | null>;
 }
 
+type FitMode = 'fit-width' | 'fit-page' | 'manual';
+
 interface PageCanvasProps {
   pdf: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
   zoom: number;
+  fitMode: FitMode;
+  containerWidth: number;
   cacheText: (pageNumber: number, text: string) => void;
 }
 
-const PageCanvas: React.FC<PageCanvasProps> = ({ pdf, pageNumber, zoom, cacheText }) => {
+const PageCanvas: React.FC<PageCanvasProps> = ({ pdf, pageNumber, zoom, fitMode, containerWidth, cacheText }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [isRendered, setIsRendered] = useState(false);
@@ -54,10 +58,22 @@ const PageCanvas: React.FC<PageCanvasProps> = ({ pdf, pageNumber, zoom, cacheTex
         const context = canvas.getContext('2d');
         if (!context) return;
 
-        // Calculate scale for fit-to-width with zoom
-        const containerWidth = canvas.parentElement?.clientWidth || 800;
+        // Calculate scale based on fit mode
         const viewport = page.getViewport({ scale: 1 });
-        const scale = (containerWidth * 0.9 * zoom) / viewport.width;
+        let scale: number;
+        
+        if (fitMode === 'fit-width') {
+          scale = (containerWidth / viewport.width) * zoom;
+        } else if (fitMode === 'fit-page') {
+          const containerHeight = window.innerHeight * 0.8; // 80% of viewport height
+          const widthScale = containerWidth / viewport.width;
+          const heightScale = containerHeight / viewport.height;
+          scale = Math.min(widthScale, heightScale) * zoom;
+        } else {
+          // manual mode
+          scale = zoom;
+        }
+        
         const scaledViewport = page.getViewport({ scale });
 
         // Set canvas size with device pixel ratio for crisp rendering
@@ -93,25 +109,24 @@ const PageCanvas: React.FC<PageCanvasProps> = ({ pdf, pageNumber, zoom, cacheTex
     };
 
     renderPage();
-  }, [isVisible, pdf, pageNumber, zoom, isRendered, cacheText]);
+  }, [isVisible, pdf, pageNumber, zoom, fitMode, containerWidth, isRendered, cacheText]);
 
-  // Re-render when zoom changes
+  // Re-render when zoom or fit mode changes
   useEffect(() => {
     if (isRendered) {
       setIsRendered(false);
     }
-  }, [zoom]);
+  }, [zoom, fitMode]);
 
   return (
     <div 
       id={`pdf-page-${pageNumber}`}
-      className="mb-4 flex justify-center"
+      className="mb-4 w-full"
     >
-      <div className="relative">
+      <div className="relative w-full flex justify-center">
         <canvas
           ref={canvasRef}
-          className="shadow-lg border border-white/10 bg-white"
-          style={{ maxWidth: '100%', height: 'auto' }}
+          className="shadow-lg border border-white/10 bg-white w-full max-w-none"
         />
         {!isRendered && isVisible && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-white/60">
@@ -126,16 +141,27 @@ const PageCanvas: React.FC<PageCanvasProps> = ({ pdf, pageNumber, zoom, cacheTex
   );
 };
 
-const ZoomControls: React.FC<{ zoom: number; setZoom: (zoom: number) => void }> = ({ zoom, setZoom }) => {
-  const handleZoomOut = () => setZoom(Math.max(0.5, zoom - 0.25));
-  const handleZoomIn = () => setZoom(Math.min(3, zoom + 0.25));
-  const handleFitToWidth = () => setZoom(1);
+const ZoomControls: React.FC<{ 
+  zoom: number; 
+  setZoom: (zoom: number) => void;
+  fitMode: FitMode;
+  setFitMode: (mode: FitMode) => void;
+}> = ({ zoom, setZoom, fitMode, setFitMode }) => {
+  const handleZoomOut = () => {
+    setFitMode('manual');
+    setZoom(Math.max(0.5, zoom - 0.25));
+  };
+  
+  const handleZoomIn = () => {
+    setFitMode('manual');
+    setZoom(Math.min(3, zoom + 0.25));
+  };
 
   return (
-    <div className="flex items-center gap-2 rounded-md border border-white/10 bg-black/40 p-1">
+    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-1">
       <button
         onClick={handleZoomOut}
-        className="p-1 hover:bg-white/10 rounded"
+        className="p-1 hover:bg-accent rounded"
         disabled={zoom <= 0.5}
       >
         <Minus className="h-4 w-4" />
@@ -145,17 +171,25 @@ const ZoomControls: React.FC<{ zoom: number; setZoom: (zoom: number) => void }> 
       </span>
       <button
         onClick={handleZoomIn}
-        className="p-1 hover:bg-white/10 rounded"
+        className="p-1 hover:bg-accent rounded"
         disabled={zoom >= 3}
       >
         <Plus className="h-4 w-4" />
       </button>
+      <div className="w-px h-4 bg-border mx-1" />
       <button
-        onClick={handleFitToWidth}
-        className="p-1 hover:bg-white/10 rounded"
+        onClick={() => setFitMode('fit-width')}
+        className={`p-1 hover:bg-accent rounded text-xs px-2 ${fitMode === 'fit-width' ? 'bg-accent' : ''}`}
         title="Fit to width"
       >
-        <ZoomIn className="h-4 w-4" />
+        Fit Width
+      </button>
+      <button
+        onClick={() => setFitMode('fit-page')}
+        className={`p-1 hover:bg-accent rounded ${fitMode === 'fit-page' ? 'bg-accent' : ''}`}
+        title="Fit page"
+      >
+        <Square className="h-4 w-4" />
       </button>
     </div>
   );
@@ -165,10 +199,29 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
   ({ fileUrl }, ref) => {
     const [pdf, setPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
     const [zoom, setZoom] = useState(1);
+    const [fitMode, setFitMode] = useState<FitMode>('fit-width');
     const [error, setError] = useState<string | null>(null);
+    const [containerWidth, setContainerWidth] = useState(0);
+    const containerRef = useRef<HTMLDivElement>(null);
     const textCacheRef = useRef<Map<number, string>>(new Map());
 
-    const pages = pdf ? Array.from({ length: pdf.numPages }, (_, i) => i + 1) : [];
+    const pages = useMemo(() => (pdf ? Array.from({ length: pdf.numPages }, (_, i) => i + 1) : []), [pdf]);
+
+    // Measure container width with ResizeObserver
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!container) return;
+
+      const updateWidth = () => {
+        setContainerWidth(container.clientWidth - 32); // Account for padding
+      };
+
+      const resizeObserver = new ResizeObserver(updateWidth);
+      resizeObserver.observe(container);
+      updateWidth(); // Initial measurement
+
+      return () => resizeObserver.disconnect();
+    }, []);
 
     useEffect(() => {
       if (!fileUrl) return;
@@ -203,6 +256,7 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
         }
       },
       setZoom: (newZoom: number) => {
+        setFitMode('manual');
         setZoom(Math.min(3, Math.max(0.5, newZoom)));
       },
       getNumPages: () => pdf?.numPages ?? 0,
@@ -242,10 +296,10 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
 
     return (
       <div className="relative min-h-[60vh] bg-background text-foreground">
-        <div className="mx-auto max-w-5xl px-4 py-6">
+        <div ref={containerRef} className="mx-auto w-full px-4 py-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold">Document Viewer</h2>
-            <ZoomControls zoom={zoom} setZoom={setZoom} />
+            <ZoomControls zoom={zoom} setZoom={setZoom} fitMode={fitMode} setFitMode={setFitMode} />
           </div>
 
           {error && (
@@ -255,19 +309,21 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
           )}
 
           {!pdf && !error && (
-            <div className="mx-auto flex max-w-4xl items-center justify-center rounded-lg border border-border bg-muted/40 p-10 text-muted-foreground">
+            <div className="mx-auto flex items-center justify-center rounded-lg border border-border bg-muted/40 p-10 text-muted-foreground h-[60vh]">
               Loading PDF...
             </div>
           )}
 
-          {pdf && (
-            <div className="mx-auto max-w-5xl">
+          {pdf && containerWidth > 0 && (
+            <div className="mx-auto w-full max-w-none">
               {pages.map((pageNumber) => (
                 <PageCanvas
                   key={pageNumber}
                   pdf={pdf}
                   pageNumber={pageNumber}
                   zoom={zoom}
+                  fitMode={fitMode}
+                  containerWidth={containerWidth}
                   cacheText={(pageNum, text) => textCacheRef.current.set(pageNum, text)}
                 />
               ))}
