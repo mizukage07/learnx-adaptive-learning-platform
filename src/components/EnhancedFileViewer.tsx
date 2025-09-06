@@ -714,7 +714,10 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
   return (
     <>
       <Dialog open={open} onOpenChange={onClose}>
-        <DialogContent className="max-w-7xl w-[95vw] h-[90vh] p-0" aria-describedby="file-viewer-content">
+      <DialogContent
+        className="max-w-7xl w-[95vw] h-[90vh] p-0 flex flex-col overflow-hidden"
+        aria-describedby="file-viewer-content"
+      >
           <DialogHeader className="p-6 pb-0">
             <DialogTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -743,14 +746,14 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
             </DialogTitle>
           </DialogHeader>
           
-          <div className="flex-1 p-6 pt-0">
+          <div className="flex-1 min-h-0 p-6 pt-0 flex flex-col">
             {loading ? (
               <div className="flex justify-center items-center h-full">
                 <Loader2 className="w-8 h-8 animate-spin mr-2" />
                 <p>Loading file...</p>
               </div>
             ) : (
-              <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} className="h-full flex flex-col">
+              <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} className="flex-1 min-h-0 flex flex-col">
                 <TabsList className="grid w-full grid-cols-4 mb-4">
                   <TabsTrigger value="original" className="flex items-center gap-2">
                     <File className="w-4 h-4" />
@@ -770,23 +773,25 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
                   </TabsTrigger>
                 </TabsList>
                 
-                <div className="flex-1 bg-muted/10 rounded-md overflow-auto">
-                  <TabsContent value="original" className="h-full m-0">
-                    {renderOriginalView()}
-                  </TabsContent>
-                  
-                  <TabsContent value="text" className="h-full m-0">
-                    {renderTextView()}
-                  </TabsContent>
-                  
-                  <TabsContent value="summary" className="h-full m-0">
-                    {renderSummaryView()}
-                  </TabsContent>
-                  
-                  <TabsContent value="study" className="h-full m-0">
-                    {renderStudyView()}
-                  </TabsContent>
-                </div>
+                <div className="flex-1 min-h-0 rounded-md bg-muted/10">
+                  <div className="h-full overflow-auto rounded-md">
+                    <TabsContent value="original" className="h-full m-0">
+                      {renderOriginalView()}
+                    </TabsContent>
+
+                    <TabsContent value="text" className="h-full m-0">
+                      {renderTextView()}
+                    </TabsContent>
+
+                    <TabsContent value="summary" className="h-full m-0">
+                      {renderSummaryView()}
+                    </TabsContent>
+
+                     <TabsContent value="study" className="h-full m-0">
+                       {renderStudyView()}
+                     </TabsContent>
+                   </div>
+                 </div>
               </Tabs>
             )}
           </div>
