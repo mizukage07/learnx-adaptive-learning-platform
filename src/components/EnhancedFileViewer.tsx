@@ -447,7 +447,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
 
     if (material.file_type.startsWith('image/')) {
       return (
-        <div className="flex justify-center items-center h-full p-4">
+        <div className="flex justify-center items-start h-full p-4">
           <img
             src={fileUrl}
             alt={material.title}
@@ -774,7 +774,7 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
                 </TabsList>
                 
                 <div className="flex-1 min-h-0 rounded-md bg-muted/10">
-                  <div className="h-full overflow-auto rounded-md">
+                  <div className="h-full overflow-auto rounded-md overscroll-contain">
                     <TabsContent value="original" className="h-full m-0">
                       {renderOriginalView()}
                     </TabsContent>
