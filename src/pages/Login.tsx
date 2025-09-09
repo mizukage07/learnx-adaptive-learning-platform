@@ -67,11 +67,21 @@ export default function Login() {
         description: "You can study without creating an account.",
       });
     } catch (error) {
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to sign in anonymously",
-        variant: "destructive",
-      });
+      const errorMessage = error instanceof Error ? error.message : "Failed to sign in anonymously";
+      
+      if (errorMessage.includes("Anonymous sign-ins are disabled")) {
+        toast({
+          title: "Guest login unavailable",
+          description: "Please use email magic link or GitHub to sign in.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
       setIsLoading(false);
     }
   };
@@ -158,6 +168,9 @@ export default function Login() {
                   <UserX className="mr-2 h-4 w-4" />
                   Continue as Guest
                 </Button>
+                <p className="text-xs text-muted-foreground text-center mt-1">
+                  If guest login fails, use email magic link above
+                </p>
               </div>
             </>
           ) : (
