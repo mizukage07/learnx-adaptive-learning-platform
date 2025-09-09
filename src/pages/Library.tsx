@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Navigation } from "@/components/ui/navigation";
-import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye } from "lucide-react";
+import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye, Brain } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import EnhancedFileViewer from "@/components/EnhancedFileViewer";
@@ -130,6 +130,10 @@ const Library = () => {
 
   const handleView = (material: Material) => {
     setViewingMaterial(material);
+  };
+
+  const handleStartAdaptiveStudy = (material: Material) => {
+    window.location.href = `/study/${material.id}`;
   };
 
   const handleDelete = async (material: Material) => {
@@ -302,31 +306,41 @@ const Library = () => {
                       {material.flashcard_count || 0} flashcard(s)
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2">
                     <Button
                       size="sm"
-                      variant="outline"
-                      onClick={() => handleView(material)}
+                      onClick={() => handleStartAdaptiveStudy(material)}
                       className="flex-1"
                     >
-                      <Eye className="w-3 h-3 mr-1" />
-                      View
+                      <Brain className="w-3 h-3 mr-1" />
+                      AI Study Session
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDownload(material)}
-                    >
-                      <Download className="w-3 h-3" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDelete(material)}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleView(material)}
+                        className="flex-1"
+                      >
+                        <Eye className="w-3 h-3 mr-1" />
+                        View
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDownload(material)}
+                      >
+                        <Download className="w-3 h-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDelete(material)}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
