@@ -20,6 +20,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    (async () => {
+      // Debug environment configuration
+      const cfg = {
+        url: "https://gelfgbzyujbyhvcbbhck.supabase.co", // Direct from client.ts
+        anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdlbGZnYnp5dWpieWh2Y2JiaGNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUzMjE5MTcsImV4cCI6MjA3MDg5NzkxN30.Nv8OfOCpByqLjNCwLfbB-n7717oCgFEhn3pXB9W2WJg" // Direct from client.ts
+      };
+      console.log("🔐 Supabase env check:", cfg);
+
+      const { data: { session } } = await supabase.auth.getSession();
+      console.log("🔐 Initial session?", !!session);
+      if (session) {
+        console.log("🔐 Initial session details:", {
+          userId: session.user?.id,
+          email: session.user?.email,
+          expiresAt: session.expires_at ? new Date(session.expires_at * 1000) : "none"
+        });
+      }
+    })();
+
     console.log("🔐 AuthProvider: Initializing auth listeners...");
     
     // Set up auth state listener FIRST
