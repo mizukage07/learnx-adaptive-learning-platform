@@ -1,12 +1,13 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { LoginDialog } from "@/components/LoginDialog";
 
 export function HeroSection() {
-  const navigate = useNavigate();
+  const [showLoginDialog, setShowLoginDialog] = useState(false);
 
   const handleStartLearning = () => {
-    navigate("/create-flashcard");
+    setShowLoginDialog(true);
   };
 
   return (
@@ -51,6 +52,11 @@ export function HeroSection() {
         <span className="text-muted-foreground text-sm">Scroll to learn more</span>
         <ChevronDown className="h-4 w-4 text-muted-foreground animate-bounce" />
       </div>
+      
+      <LoginDialog 
+        open={showLoginDialog} 
+        onOpenChange={setShowLoginDialog} 
+      />
     </section>
   );
 }
