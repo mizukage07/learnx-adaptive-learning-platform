@@ -1,6 +1,10 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import OpenAI from 'https://esm.sh/openai@4.26.0'
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") ?? "gpt-4.1-2025-04-14";
+const CORS_ORIGIN = Deno.env.get("CORS_ORIGIN") ?? "*";
 
 const SYSTEM_PROMPT = `
 You are an expert educational content grader for an adaptive flashcard app.
@@ -16,29 +20,34 @@ Goals:
 Return strict JSON format as specified.
 `;
 
-serve(async (req) => {
-  if (req.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405 })
-  }
+function withCors(headers = new Headers()) {
+  headers.set("Access-Control-Allow-Origin", CORS_ORIGIN);
+  headers.set("Access-Control-Allow-Methods", "POST,OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "authorization, content-type, apikey");
+  return headers;
+}
 
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-  )
-
-  const openai = new OpenAI({
-    apiKey: Deno.env.get('OPENAI_API_KEY') ?? '',
-  })
+Deno.serve(async (req) => {
+  const headers = withCors(new Headers({ "content-type": "application/json" }));
+  if (req.method === "OPTIONS") return new Response(null, { headers });
 
   try {
-    const body = await req.json()
-    const { questionId, studentResponse } = body
+    if (!OPENAI_API_KEY) {
+      return new Response(JSON.stringify({ error: "Missing OPENAI_API_KEY" }), { status: 500, headers });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }
+    });
+
+    const body = await req.json();
+    const { questionId, studentResponse } = body;
 
     // Load question
     const { data: q, error: qErr } = await supabase
-      .from("questions").select("*").eq("id", questionId).single()
+      .from("questions").select("*").eq("id", questionId).single();
     if (qErr || !q) {
-      return new Response(JSON.stringify({ error: "Question not found" }), { status: 404 })
+      return new Response(JSON.stringify({ error: "Question not found" }), { status: 404, headers });
     }
 
     // Compose question object for grading
@@ -51,7 +60,7 @@ serve(async (req) => {
       answer_key: q.answer_key,
       concept_tags: q.concept_tags,
       grounding: q.grounding
-    }
+    };
 
     const userPrompt = `
 Grade the following student response using ONLY the provided question object.
@@ -71,37 +80,49 @@ Return strict JSON:
   "review_recommendation": { "chapter": string, "section": string, "page": string|null },
   "grounding_echo": { "chapter": string, "section": string, "page": string|null }
 }
-    `.trim()
+    `.trim();
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userPrompt }
-      ],
-      response_format: { type: "json_object" }
-    })
+    // Call OpenAI using fetch
+    const oai = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: OPENAI_MODEL,
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userPrompt }
+        ]
+      })
+    });
 
-    const raw = response.choices[0].message.content!
-    const parsed = JSON.parse(raw)
+    if (!oai.ok) {
+      const text = await oai.text();
+      throw new Error(`OpenAI error: ${oai.status} ${text}`);
+    }
 
-    // Store attempt
+    const { choices } = await oai.json();
+    const parsed = JSON.parse(choices?.[0]?.message?.content ?? "{}");
+
+    // Store attempt (use user_id from JWT if available, or question's user_id as fallback)
     const { data: attempt } = await supabase.from("attempts").insert({
       question_id: q.id,
+      user_id: q.user_id, // Use question's user_id
       student_response: studentResponse,
       result: parsed.verdict,
       feedback_brief: parsed.feedback_brief,
       correct_answer: parsed.correct_answer,
       review_recommendation: parsed.review_recommendation
-    }).select("*").single()
+    }).select("*").single();
 
-    return new Response(JSON.stringify({ grade: parsed, attempt }), {
-      headers: { 'Content-Type': 'application/json' }
-    })
+    return new Response(JSON.stringify({ grade: parsed, attempt }), { headers });
 
   } catch (error) {
-    console.error('Error:', error)
-    return new Response(JSON.stringify({ error: error.message }), { status: 500 })
+    console.error('Error:', error);
+    return new Response(JSON.stringify({ error: String(error) }), { status: 500, headers });
   }
-})
+});

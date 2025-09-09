@@ -8,6 +8,7 @@ import { FileText, Download, Trash2, BookOpen, Search, Filter, Eye, Brain } from
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import EnhancedFileViewer from "@/components/EnhancedFileViewer";
+import { MaterialProcessor } from "@/components/MaterialProcessor";
 
 interface Material {
   id: string;
@@ -307,6 +308,13 @@ const Library = () => {
                     </div>
                   </div>
                   <div className="flex flex-col gap-2">
+                    <MaterialProcessor 
+                      materialId={material.id} 
+                      onComplete={() => {
+                        // Refresh materials after processing
+                        fetchMaterials();
+                      }}
+                    />
                     <Button
                       size="sm"
                       onClick={() => handleStartAdaptiveStudy(material)}

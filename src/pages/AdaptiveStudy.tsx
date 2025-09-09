@@ -84,8 +84,8 @@ export default function AdaptiveStudy() {
         body: {
           materialId,
           subject: material?.subject || "General",
-          learning_goals: material?.key_concepts || [],
-          num_questions: 10,
+          learning_goals: material?.key_concepts || ["Understanding key concepts"],
+          num_questions: 5,
           start_level: 1,
           mix_question_types: true,
           max_choices: 4,
@@ -95,18 +95,40 @@ export default function AdaptiveStudy() {
         }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error generating questions:', error);
+        throw new Error(error.message || 'Failed to generate questions');
+      }
+
+      // Parse response - handle both string and object responses
+      let payload: any;
+      try {
+        payload = typeof data === "string" ? JSON.parse(data) : data;
+      } catch {
+        payload = data;
+      }
+
+      // Check for function-level errors
+      if (payload?.error) {
+        throw new Error(payload.error);
+      }
+
+      console.log('Generated questions:', payload);
       
-      setQuestions(data.questions || []);
-      toast({
-        title: "Questions Generated",
-        description: `Generated ${data.questions?.length || 0} adaptive questions`,
-      });
+      if (payload?.questions && Array.isArray(payload.questions)) {
+        setQuestions(payload.questions);
+        toast({
+          title: "Questions Generated",
+          description: `Generated ${payload.questions.length} adaptive questions`,
+        });
+      } else {
+        throw new Error('Invalid response format - no questions array found');
+      }
     } catch (error) {
-      console.error('Error generating questions:', error);
+      console.error('Failed to generate questions:', error);
       toast({
         title: "Error",
-        description: "Failed to generate questions",
+        description: error instanceof Error ? error.message : "Failed to generate questions. Please ensure the material is processed first.",
         variant: "destructive",
       });
     } finally {
@@ -120,20 +142,30 @@ export default function AdaptiveStudy() {
     setIsGrading(true);
     try {
       const currentQuestion = questions[currentQuestionIndex];
-      const { data, error } = await supabase.functions.invoke('grade-response', {
+      const { data: gradeData, error: gradeErr } = await supabase.functions.invoke('grade-response', {
         body: {
           questionId: currentQuestion.id,
           studentResponse: userResponse
         }
       });
 
-      if (error) throw error;
+      if (gradeErr) {
+        console.error('Error grading response:', gradeErr);
+        throw new Error(gradeErr.message || 'Failed to grade response');
+      }
+
+      // Parse response - handle both string and object responses
+      const grade = typeof gradeData === "string" ? JSON.parse(gradeData) : gradeData;
+
+      console.log('Grade result:', grade);
       
-      setLastGrade(data.grade);
+      // Handle both direct grade object and nested structure
+      const gradeResult = grade.grade || grade;
+      setLastGrade(gradeResult);
       setShowResult(true);
       
       // Update session stats
-      const isCorrect = data.grade.verdict === "correct";
+      const isCorrect = gradeResult.verdict === "correct";
       setSessionStats(prev => ({
         correct: prev.correct + (isCorrect ? 1 : 0),
         total: prev.total + 1
@@ -141,14 +173,14 @@ export default function AdaptiveStudy() {
 
       toast({
         title: isCorrect ? "Correct!" : "Incorrect",
-        description: data.grade.feedback_brief,
+        description: gradeResult.feedback_brief,
         variant: isCorrect ? "default" : "destructive",
       });
     } catch (error) {
-      console.error('Error grading response:', error);
+      console.error('Failed to grade response:', error);
       toast({
         title: "Error",
-        description: "Failed to grade response",
+        description: error instanceof Error ? error.message : "Failed to grade response",
         variant: "destructive",
       });
     } finally {
