@@ -10,6 +10,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/auth/AuthProvider";
+import { normalizeFnResponse } from "@/lib/normalizeFnResponse";
 import { Loader2, Brain, CheckCircle, XCircle, ArrowLeft } from "lucide-react";
 
 type Question = {
@@ -39,6 +41,7 @@ export default function AdaptiveStudy() {
   const { materialId } = useParams<{ materialId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user, session } = useAuth();
   
   const [material, setMaterial] = useState<any>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -78,6 +81,16 @@ export default function AdaptiveStudy() {
   };
 
   const generateQuestions = async () => {
+    if (!session) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to generate questions",
+        variant: "destructive",
+      });
+      navigate("/login");
+      return;
+    }
+
     setIsGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke('generate-flashcards', {
@@ -95,27 +108,23 @@ export default function AdaptiveStudy() {
         }
       });
 
-      if (error) {
-        console.error('Error generating questions:', error);
-        throw new Error(error.message || 'Failed to generate questions');
-      }
-
-      // Parse response - handle both string and object responses
-      let payload: any;
-      try {
-        payload = typeof data === "string" ? JSON.parse(data) : data;
-      } catch {
-        payload = data;
-      }
+      const payload = normalizeFnResponse<any>(data, error);
 
       // Check for function-level errors
       if (payload?.error) {
-        throw new Error(payload.error);
+        throw new Error(payload.message || payload.error);
       }
 
       console.log('Generated questions:', payload);
       
-      if (payload?.questions && Array.isArray(payload.questions)) {
+      if (payload?.session_meta && payload?.questions && Array.isArray(payload.questions)) {
+        setQuestions(payload.questions);
+        toast({
+          title: "Questions Generated",
+          description: `Generated ${payload.questions.length} adaptive questions`,
+        });
+      } else if (payload?.questions && Array.isArray(payload.questions)) {
+        // Fallback for simpler response format
         setQuestions(payload.questions);
         toast({
           title: "Questions Generated",
@@ -128,7 +137,7 @@ export default function AdaptiveStudy() {
       console.error('Failed to generate questions:', error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to generate questions. Please ensure the material is processed first.",
+        description: error instanceof Error ? error.message : "Failed to generate questions. Please ensure the material is processed and you have sufficient content.",
         variant: "destructive",
       });
     } finally {
@@ -138,6 +147,16 @@ export default function AdaptiveStudy() {
 
   const submitAnswer = async () => {
     if (!userResponse.trim()) return;
+    
+    if (!session) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to submit answers",
+        variant: "destructive",
+      });
+      navigate("/login");
+      return;
+    }
     
     setIsGrading(true);
     try {
@@ -149,23 +168,17 @@ export default function AdaptiveStudy() {
         }
       });
 
-      if (gradeErr) {
-        console.error('Error grading response:', gradeErr);
-        throw new Error(gradeErr.message || 'Failed to grade response');
-      }
+      const gradeResult = normalizeFnResponse<any>(gradeData, gradeErr);
 
-      // Parse response - handle both string and object responses
-      const grade = typeof gradeData === "string" ? JSON.parse(gradeData) : gradeData;
-
-      console.log('Grade result:', grade);
+      console.log('Grade result:', gradeResult);
       
-      // Handle both direct grade object and nested structure
-      const gradeResult = grade.grade || grade;
-      setLastGrade(gradeResult);
+      // Handle both direct grade object and nested structure  
+      const grade = gradeResult.grade || gradeResult;
+      setLastGrade(grade);
       setShowResult(true);
       
       // Update session stats
-      const isCorrect = gradeResult.verdict === "correct";
+      const isCorrect = grade.verdict === "correct";
       setSessionStats(prev => ({
         correct: prev.correct + (isCorrect ? 1 : 0),
         total: prev.total + 1
@@ -173,7 +186,7 @@ export default function AdaptiveStudy() {
 
       toast({
         title: isCorrect ? "Correct!" : "Incorrect",
-        description: gradeResult.feedback_brief,
+        description: grade.feedback_brief,
         variant: isCorrect ? "default" : "destructive",
       });
     } catch (error) {

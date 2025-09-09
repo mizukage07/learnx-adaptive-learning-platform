@@ -9,6 +9,8 @@ import Flashcards from "./pages/Flashcards";
 import UploadMaterial from "./pages/UploadMaterial";
 import Library from "./pages/Library";
 import AdaptiveStudy from "./pages/AdaptiveStudy";
+import Login from "./pages/Login";
+import ProtectedRoute from "./auth/ProtectedRoute";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -21,11 +23,16 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
+          <Route path="/login" element={<Login />} />
           <Route path="/create-flashcard" element={<CreateFlashcard />} />
           <Route path="/flashcards" element={<Flashcards />} />
           <Route path="/upload" element={<UploadMaterial />} />
           <Route path="/library" element={<Library />} />
-          <Route path="/study/:materialId" element={<AdaptiveStudy />} />
+          <Route path="/study/:materialId" element={
+            <ProtectedRoute>
+              <AdaptiveStudy />
+            </ProtectedRoute>
+          } />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
