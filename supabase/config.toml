@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.convert-pdf-to-word]
 verify_jwt = false
+
+[functions.generate-flashcards]
+verify_jwt = false
+
+[functions.grade-response]
+verify_jwt = false
