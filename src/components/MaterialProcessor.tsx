@@ -52,74 +52,91 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
   };
 
   const realProcess = async () => {
-    console.log('MaterialProcessor realProcess called:', { fileUrl: !!fileUrl, userId: !!userId });
-    
     if (!fileUrl || !userId) {
-      console.log('Falling back to simulation - missing:', { fileUrl: !fileUrl, userId: !userId });
       await simulate();
       return;
     }
 
-    console.log('Starting real PDF processing...');
-    
-    // 1) Fetch file
-    setProgress(10);
-    const res = await fetch(fileUrl);
-    const buf = await res.arrayBuffer();
-
-    // 2) Extract text
-    setProgress(35);
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    let fullText = "";
-    console.log(`Processing PDF with ${pdf.numPages} pages...`);
-    
-    for (let p = 1; p <= pdf.numPages; p++) {
-      const page = await pdf.getPage(p);
-      const tc = await page.getTextContent();
-      const text = (tc.items as any[]).map((it: any) => it.str).join(" ");
-      fullText += text + "\n";
-      setProgress(Math.min(35 + Math.round((p / pdf.numPages) * 30), 70)); // up to ~70%
-    }
-
-    console.log(`Extracted ${fullText.length} characters from PDF`);
-
-    // 3) Chunk
-    const chunks = chunkText(fullText);
-    setProgress(80);
-    console.log(`Created ${chunks.length} chunks`);
-
-    // 4) Insert rows into material_chunks
-    const rows = chunks.map((content, i) => ({
-      material_id: materialId,
-      user_id: userId,
-      chunk_index: i,
-      content,
-      token_count: content.length,
-    }));
-
     try {
-      console.log('Inserting chunks into database...', { count: rows.length, materialId, userId });
-      const { error } = await supabase.from("material_chunks").insert(rows);
-      if (error) {
-        console.error('Database insertion error:', error);
-        throw new Error(`Failed to save chunks: ${error.message}`);
-      }
-      console.log('Successfully inserted chunks into material_chunks');
-    } catch (err) {
-      console.error("Failed to insert into material_chunks:", err);
-      toast({
-        title: "Database Error",
-        description: err instanceof Error ? err.message : "Failed to save processed chunks",
-        variant: "destructive"
-      });
-      throw err;
-    }
+      setProgress(8);
 
-    setProgress(100);
-    toast({
-      title: "Material processed",
-      description: `Created ${chunks.length} chunks for AI generation.`,
-    });
+      // 1) Fetch and validate
+      const res = await fetch(fileUrl, { mode: "cors" });
+      if (!res.ok) {
+        throw new Error(`Fetch failed (${res.status})`);
+      }
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("pdf")) {
+        console.warn("Non-PDF content-type:", ct);
+      }
+
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+
+      setProgress(18);
+
+      // 2) Load PDF (data preferred), fallback to url
+      let pdf: any;
+      try {
+        pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      } catch (e) {
+        console.warn("PDF.js data load failed, retrying via url:", e);
+        pdf = await pdfjsLib.getDocument({ url: fileUrl }).promise;
+      }
+
+      // 3) Extract text
+      setProgress(35);
+      let fullText = "";
+      const pageCap = Math.min(pdf.numPages ?? 1, 200);
+      for (let p = 1; p <= pageCap; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const text = (tc.items as any[]).map((it: any) => it?.str || "").join(" ");
+        fullText += text + "\n";
+        setProgress(Math.min(35 + Math.round((p / pageCap) * 30), 70));
+      }
+
+      // 4) Chunk defensively
+      const chunks = chunkText(fullText || "");
+      if (!chunks.length) {
+        throw new Error("No text found in PDF (is it scanned images?)");
+      }
+      setProgress(82);
+
+      // 5) Insert in batches
+      const rows = chunks.map((content, i) => ({
+        material_id: materialId,
+        user_id: userId,
+        chunk_index: i,
+        content,
+        token_count: content.length,
+      }));
+
+      const BATCH = 200;
+      for (let i = 0; i < rows.length; i += BATCH) {
+        const slice = rows.slice(i, i + BATCH);
+        const { error } = await supabase.from("material_chunks").insert(slice);
+        if (error) throw error;
+      }
+
+      setProgress(100);
+      toast({
+        title: "Material processed",
+        description: `Created ${chunks.length} chunks for AI generation.`,
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || err);
+      let friendly = msg;
+
+      if (msg.includes("Invalid array length")) {
+        friendly =
+          "PDF parse failed: the file may be invalid, expired, or not a PDF. Try reloading Library to regenerate the signed URL and re-process. If this persists, open the URL to confirm it downloads as a PDF.";
+      } else if (msg.startsWith("Fetch failed")) {
+        friendly = `${msg}. The signed URL might be expired. Refresh the page to regenerate it and try again.`;
+      }
+
+      throw new Error(friendly);
+    }
   };
 
   const processMaterial = async () => {
