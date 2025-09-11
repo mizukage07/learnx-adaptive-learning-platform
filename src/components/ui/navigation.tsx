@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Link, useLocation } from "react-router-dom";
 import { FileText, Upload, BookOpen, Plus, Home, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SignInDialog } from "@/components/SignInDialog";
+import { LoginDialog } from "@/components/LoginDialog";
 
 interface NavigationProps {
   className?: string;
@@ -11,7 +11,7 @@ interface NavigationProps {
 
 export function Navigation({ className }: NavigationProps) {
   const location = useLocation();
-  const [showSignInDialog, setShowSignInDialog] = useState(false);
+  const [showLoginDialog, setShowLoginDialog] = useState(false);
 
   const navItems = [
     { href: "/", label: "Home", icon: Home },
@@ -53,7 +53,7 @@ export function Navigation({ className }: NavigationProps) {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setShowSignInDialog(true)}
+          onClick={() => setShowLoginDialog(true)}
           className="ml-2"
         >
           <LogIn className="h-4 w-4 mr-1" />
@@ -61,10 +61,10 @@ export function Navigation({ className }: NavigationProps) {
         </Button>
       </div>
       
-      {showSignInDialog && (
-        <SignInDialog 
-          open={showSignInDialog} 
-          onOpenChange={setShowSignInDialog} 
+      {showLoginDialog && (
+        <LoginDialog 
+          open={showLoginDialog} 
+          onOpenChange={setShowLoginDialog} 
         />
       )}
     </nav>

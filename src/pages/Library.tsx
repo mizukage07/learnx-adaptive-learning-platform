@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import EnhancedFileViewer from "@/components/EnhancedFileViewer";
 import { MaterialProcessor } from "@/components/MaterialProcessor";
+import { useAuth } from "@/auth/AuthProvider";
 
 interface Material {
   id: string;
@@ -34,6 +35,7 @@ interface Material {
 const Library = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +43,8 @@ const Library = () => {
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [selectedCourse, setSelectedCourse] = useState("all");
   const [viewingMaterial, setViewingMaterial] = useState<Material | null>(null);
+  const [processingMaterials, setProcessingMaterials] = useState<Set<string>>(new Set());
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   const navigateToUpload = () => {
     navigate('/upload');
@@ -136,7 +140,30 @@ const Library = () => {
   };
 
   const handleStartAdaptiveStudy = (material: Material) => {
+    // Check if material has been processed (has extracted text or chunks)
+    if (!material.extracted_text && material.word_count === 0) {
+      toast({
+        title: "Material not processed",
+        description: "Please process this material first before starting an AI study session.",
+        variant: "destructive"
+      });
+      return;
+    }
     navigate(`/study/${material.id}`);
+  };
+
+  const getSignedUrl = async (material: Material) => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('materials')
+        .createSignedUrl(material.file_path, 60 * 60); // 1 hour expiry
+      
+      if (error) throw error;
+      return data.signedUrl;
+    } catch (error) {
+      console.error('Error getting signed URL:', error);
+      return null;
+    }
   };
 
   const handleDelete = async (material: Material) => {
@@ -310,20 +337,35 @@ const Library = () => {
                     </div>
                   </div>
                   <div className="flex flex-col gap-2">
-                    <MaterialProcessor 
-                      materialId={material.id} 
-                      onComplete={() => {
-                        // Refresh materials after processing
-                        fetchMaterials();
-                      }}
-                    />
+                    {(!material.extracted_text && material.word_count === 0) ? (
+                      <MaterialProcessor 
+                        materialId={material.id}
+                        fileUrl={signedUrls[material.id]}
+                        userId={user?.id}
+                        onComplete={() => {
+                          fetchMaterials();
+                          setProcessingMaterials(prev => {
+                            const newSet = new Set(prev);
+                            newSet.delete(material.id);
+                            return newSet;
+                          });
+                        }}
+                      />
+                    ) : (
+                      <div className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">
+                        ✅ Material processed ({material.word_count} words)
+                      </div>
+                    )}
                     <Button
                       size="sm"
                       onClick={() => handleStartAdaptiveStudy(material)}
                       className="flex-1"
+                      disabled={!material.extracted_text && material.word_count === 0}
                     >
                       <Brain className="w-3 h-3 mr-1" />
-                      AI Study Session
+                      {(!material.extracted_text && material.word_count === 0) ? 
+                        "Process First" : "AI Study Session"
+                      }
                     </Button>
                     <div className="flex gap-2">
                       <Button

@@ -3,10 +3,10 @@ import { ChevronDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SignupForm } from "@/components/SignupForm";
-import { SignInDialog } from "@/components/SignInDialog";
+import { LoginDialog } from "@/components/LoginDialog";
 
 export function HeroSection() {
-  const [showSignInDialog, setShowSignInDialog] = useState(false);
+  const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [showSignupModal, setShowSignupModal] = useState(false);
 
   return (
@@ -52,10 +52,10 @@ export function HeroSection() {
         <ChevronDown className="h-4 w-4 text-muted-foreground animate-bounce" />
       </div>
       
-      {showSignInDialog && (
-        <SignInDialog 
-          open={showSignInDialog} 
-          onOpenChange={setShowSignInDialog} 
+      {showLoginDialog && (
+        <LoginDialog 
+          open={showLoginDialog} 
+          onOpenChange={setShowLoginDialog} 
         />
       )}
       
@@ -66,7 +66,7 @@ export function HeroSection() {
           </DialogHeader>
           <SignupForm onShowSignIn={() => {
             setShowSignupModal(false);
-            setShowSignInDialog(true);
+            setShowLoginDialog(true);
           }} />
         </DialogContent>
       </Dialog>
