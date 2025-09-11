@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      attempts: {
+        Row: {
+          created_at: string
+          feedback: string | null
+          id: string
+          is_correct: boolean | null
+          question_id: string
+          user_answer: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          is_correct?: boolean | null
+          question_id: string
+          user_answer?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          feedback?: string | null
+          id?: string
+          is_correct?: boolean | null
+          question_id?: string
+          user_answer?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attempts_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       Cards: {
         Row: {
           answer: string | null
@@ -45,6 +83,73 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "Cards_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learner_history: {
+        Row: {
+          last_activity: string
+          mastery: number
+          material_id: string
+          user_id: string
+        }
+        Insert: {
+          last_activity?: string
+          mastery?: number
+          material_id: string
+          user_id: string
+        }
+        Update: {
+          last_activity?: string
+          mastery?: number
+          material_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learner_history_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          created_at: string
+          id: string
+          material_id: string
+          token_count: number | null
+          user_id: string
+        }
+        Insert: {
+          chunk_index: number
+          content: string
+          created_at?: string
+          id?: string
+          material_id: string
+          token_count?: number | null
+          user_id: string
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          created_at?: string
+          id?: string
+          material_id?: string
+          token_count?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_chunks_material_id_fkey"
             columns: ["material_id"]
             isOneToOne: false
             referencedRelation: "materials"
@@ -118,12 +223,66 @@ export type Database = {
         }
         Relationships: []
       }
+      questions: {
+        Row: {
+          answer_text: string
+          chunk_id: string | null
+          created_at: string
+          created_by: string
+          difficulty: string
+          id: string
+          material_id: string
+          question_text: string
+          user_id: string
+        }
+        Insert: {
+          answer_text: string
+          chunk_id?: string | null
+          created_at?: string
+          created_by?: string
+          difficulty?: string
+          id?: string
+          material_id: string
+          question_text: string
+          user_id: string
+        }
+        Update: {
+          answer_text?: string
+          chunk_id?: string | null
+          created_at?: string
+          created_by?: string
+          difficulty?: string
+          id?: string
+          material_id?: string
+          question_text?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questions_chunk_id_fkey"
+            columns: ["chunk_id"]
+            isOneToOne: false
+            referencedRelation: "material_chunks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "questions_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      update_mastery: {
+        Args: { p_correct: boolean; p_material_id: string; p_user_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
