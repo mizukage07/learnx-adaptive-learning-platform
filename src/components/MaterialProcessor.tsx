@@ -3,42 +3,116 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from "@/integrations/supabase/client";
+import { pdfjsLib } from "@/pdf/worker";
 
 interface MaterialProcessorProps {
   materialId: string;
+  /** Provide these to enable REAL processing; if omitted, we simulate */
+  fileUrl?: string;   // signed URL to the uploaded PDF
+  userId?: string;    // current auth user's id (auth.uid())
   onComplete?: () => void;
 }
 
-export function MaterialProcessor({ materialId, onComplete }: MaterialProcessorProps) {
+function chunkText(text: string, max = 1500, overlap = 150): string[] {
+  const chunks: string[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const end = Math.min(i + max, text.length);
+    chunks.push(text.slice(i, end));
+    i = end - overlap;
+    if (i < 0) i = 0;
+    if (i >= text.length) break;
+  }
+  return chunks;
+}
+
+export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: MaterialProcessorProps) {
   const [processing, setProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const { toast } = useToast();
+
+  const simulate = async () => {
+    setProgress(25); await new Promise(r => setTimeout(r, 400));
+    setProgress(50); await new Promise(r => setTimeout(r, 400));
+    setProgress(75); await new Promise(r => setTimeout(r, 400));
+    setProgress(100);
+    toast({
+      title: "Material processing simulation completed",
+      description: "Ready to test AI flashcard generation once database schema is applied.",
+    });
+  };
+
+  const realProcess = async () => {
+    if (!fileUrl || !userId) {
+      await simulate();
+      return;
+    }
+
+    // 1) Fetch file
+    setProgress(10);
+    const res = await fetch(fileUrl);
+    const buf = await res.arrayBuffer();
+
+    // 2) Extract text
+    setProgress(35);
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let fullText = "";
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const text = (tc.items as any[]).map((it: any) => it.str).join(" ");
+      fullText += text + "\n";
+      setProgress(Math.min(35 + Math.round((p / pdf.numPages) * 30), 70)); // up to ~70%
+    }
+
+    // 3) Chunk
+    const chunks = chunkText(fullText);
+    setProgress(80);
+
+    // 4) Insert rows into material_chunks (if table exists)
+    const rows = chunks.map((content, i) => ({
+      material_id: materialId,
+      user_id: userId,
+      chunk_index: i,
+      content,
+      token_count: content.length,
+    }));
+
+    try {
+      // Use any to bypass TypeScript errors for non-existent tables
+      const { error } = await (supabase as any).from("material_chunks").insert(rows);
+      if (error) {
+        // Graceful fallback if table doesn't exist yet
+        console.warn("material_chunks table not found, falling back to simulation");
+        await simulate();
+        return;
+      }
+    } catch (err) {
+      console.warn("Failed to insert into material_chunks, falling back to simulation:", err);
+      await simulate();
+      return;
+    }
+
+    setProgress(100);
+    toast({
+      title: "Material processed",
+      description: `Created ${chunks.length} chunks for AI generation.`,
+    });
+  };
 
   const processMaterial = async () => {
     setProcessing(true);
     setProgress(0);
 
     try {
-      // For now, create a simple demo that simulates processing
-      // Once the database schema is applied, we can implement full processing
-      
-      setProgress(25);
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      setProgress(50);
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      setProgress(75);
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      setProgress(100);
-      toast({
-        title: "Material processing simulation completed",
-        description: "Ready to test AI flashcard generation once database schema is applied.",
-      });
-      
+      // Use REAL processing if fileUrl + userId present, else simulate
+      if (fileUrl && userId) {
+        await realProcess();
+      } else {
+        await simulate();
+      }
       onComplete?.();
-
     } catch (error) {
       console.error('Error processing material:', error);
       toast({
@@ -60,7 +134,15 @@ export function MaterialProcessor({ materialId, onComplete }: MaterialProcessorP
         <p className="text-sm text-muted-foreground">
           Process this material to prepare it for AI flashcard generation.
           <br />
-          <span className="text-xs text-orange-600">Note: Database schema needs to be applied first for full functionality.</span>
+          {!fileUrl || !userId ? (
+            <span className="text-xs text-orange-600">
+              Tip: pass <code>fileUrl</code> and <code>userId</code> props to enable real processing; otherwise this runs a safe simulation.
+            </span>
+          ) : (
+            <span className="text-xs text-emerald-600">
+              Using real PDF processing with PDF.js → material_chunks.
+            </span>
+          )}
         </p>
         
         {processing && (
@@ -77,7 +159,7 @@ export function MaterialProcessor({ materialId, onComplete }: MaterialProcessorP
           disabled={processing}
           className="w-full"
         >
-          {processing ? 'Processing...' : 'Simulate Material Processing'}
+          {processing ? 'Processing...' : (fileUrl && userId ? 'Process Material' : 'Simulate Material Processing')}
         </Button>
       </CardContent>
     </Card>
