@@ -66,6 +66,7 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
         throw new Error(`Fetch failed (${res.status})`);
       }
       const ct = (res.headers.get("content-type") || "").toLowerCase();
+      // Some storage gateways don't send a perfect content-type; warn but don't fail
       if (!ct.includes("pdf")) {
         console.warn("Non-PDF content-type:", ct);
       }
@@ -75,7 +76,7 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
 
       setProgress(18);
 
-      // 2) Load PDF (data preferred), fallback to url
+      // 2) Load PDF — prefer data (fewer CORS surprises), fallback to url
       let pdf: any;
       try {
         pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
@@ -84,10 +85,10 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
         pdf = await pdfjsLib.getDocument({ url: fileUrl }).promise;
       }
 
-      // 3) Extract text
+      // 3) Extract text page-by-page
       setProgress(35);
       let fullText = "";
-      const pageCap = Math.min(pdf.numPages ?? 1, 200);
+      const pageCap = Math.min(pdf.numPages ?? 1, 200); // safety cap
       for (let p = 1; p <= pageCap; p++) {
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
@@ -96,14 +97,14 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
         setProgress(Math.min(35 + Math.round((p / pageCap) * 30), 70));
       }
 
-      // 4) Chunk defensively
+      // 4) Chunk (defensive)
       const chunks = chunkText(fullText || "");
       if (!chunks.length) {
         throw new Error("No text found in PDF (is it scanned images?)");
       }
       setProgress(82);
 
-      // 5) Insert in batches
+      // 5) Insert in batches (avoid oversized payloads)
       const rows = chunks.map((content, i) => ({
         material_id: materialId,
         user_id: userId,
@@ -125,14 +126,16 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
         description: `Created ${chunks.length} chunks for AI generation.`,
       });
     } catch (err: any) {
+      // Friendlier error mapping
       const msg = String(err?.message || err);
       let friendly = msg;
 
       if (msg.includes("Invalid array length")) {
         friendly =
-          "PDF parse failed: the file may be invalid, expired, or not a PDF. Try reloading Library to regenerate the signed URL and re-process. If this persists, open the URL to confirm it downloads as a PDF.";
+          "PDF parse failed: the file may be invalid, expired, or not a PDF. Try reloading the Library and re-processing. If this persists, open the file URL to confirm it downloads as a PDF.";
       } else if (msg.startsWith("Fetch failed")) {
-        friendly = `${msg}. The signed URL might be expired. Refresh the page to regenerate it and try again.`;
+        friendly =
+          `${msg}. The signed URL might be expired. Refresh the page to regenerate it and try again.`;
       }
 
       throw new Error(friendly);
