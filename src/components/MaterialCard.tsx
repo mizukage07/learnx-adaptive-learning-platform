@@ -32,6 +32,13 @@ interface MaterialCardProps {
   onDelete: (material: Material) => void;
   onStartAdaptiveStudy: (material: Material) => void;
   onProcessComplete: () => void;
+  // Enhanced props for the new functionality
+  fileUrl?: string;
+  userId?: string;
+  processed?: boolean;
+  chunkCount?: number;
+  onGenerateQuestions?: () => void;
+  loadingGeneration?: boolean;
 }
 
 export function MaterialCard({ 
@@ -40,10 +47,17 @@ export function MaterialCard({
   onDownload, 
   onDelete, 
   onStartAdaptiveStudy,
-  onProcessComplete 
+  onProcessComplete,
+  fileUrl: providedFileUrl,
+  userId,
+  processed = false,
+  chunkCount = 0,
+  onGenerateQuestions,
+  loadingGeneration = false
 }: MaterialCardProps) {
   const { user } = useAuth();
-  const fileUrl = useSignedUrl("materials", material.file_path);
+  const fallbackFileUrl = useSignedUrl("materials", material.file_path);
+  const fileUrl = providedFileUrl ?? fallbackFileUrl;
 
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -70,33 +84,46 @@ export function MaterialCard({
             <BookOpen className="h-3 w-3" />
             {material.flashcard_count || 0} flashcard(s)
           </div>
+          <div className="text-xs text-muted-foreground">
+            AI chunks: {chunkCount}
+          </div>
         </div>
         <div className="flex flex-col gap-2">
-          {(!material.extracted_text && material.word_count === 0) ? (
+          {!processed ? (
             <MaterialProcessor 
               materialId={material.id}
               fileUrl={fileUrl}
-              userId={user?.id}
+              userId={userId ?? user?.id}
               onComplete={() => {
                 console.log('MaterialProcessor completed for:', material.id);
                 onProcessComplete();
               }}
             />
           ) : (
-            <div className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">
-              ✅ Material processed ({material.word_count} words)
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">
+                ✅ Material processed ({chunkCount} chunks)
+              </div>
+              {onGenerateQuestions && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={loadingGeneration}
+                  onClick={onGenerateQuestions}
+                >
+                  {loadingGeneration ? "Generating…" : "Generate Questions"}
+                </Button>
+              )}
             </div>
           )}
           <Button
             size="sm"
             onClick={() => onStartAdaptiveStudy(material)}
             className="flex-1"
-            disabled={!material.extracted_text && material.word_count === 0}
+            disabled={!processed}
           >
             <Brain className="w-3 h-3 mr-1" />
-            {(!material.extracted_text && material.word_count === 0) ? 
-              "Process First" : "AI Study Session"
-            }
+            {!processed ? "Process First" : "AI Study Session"}
           </Button>
           <div className="flex gap-2">
             <Button

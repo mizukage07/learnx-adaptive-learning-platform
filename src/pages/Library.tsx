@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,9 +42,38 @@ const Library = () => {
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [selectedCourse, setSelectedCourse] = useState("all");
   const [viewingMaterial, setViewingMaterial] = useState<Material | null>(null);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [chunkCounts, setChunkCounts] = useState<Record<string, number>>({});
+  const [loadingGen, setLoadingGen] = useState<string | null>(null);
 
   const navigateToUpload = () => {
     navigate('/upload');
+  };
+
+  // Generate questions helper function
+  const generateQuestions = async (materialId: string, limit = 6) => {
+    setLoadingGen(materialId);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-flashcards", {
+        body: { materialId, limit },
+      });
+      if (error || !data?.ok) {
+        throw new Error(data?.reason || data?.error || error?.message || "Failed to generate");
+      }
+      toast({
+        title: "Questions ready",
+        description: `${data.questions?.length ?? limit} generated.`,
+      });
+      navigate(`/study/${materialId}`);
+    } catch (e: any) {
+      toast({
+        title: "Generate failed",
+        description: e?.message || String(e),
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingGen(null);
+    }
   };
 
   useEffect(() => {
@@ -54,6 +83,44 @@ const Library = () => {
   useEffect(() => {
     filterMaterials();
   }, [materials, searchTerm, selectedSubject, selectedCourse]);
+
+  // Create signed URLs for each material file
+  useEffect(() => {
+    (async () => {
+      if (!materials.length) return;
+      const entries: [string, string][] = [];
+      for (const material of materials) {
+        if (!material.file_path) continue;
+        
+        const { data, error } = await supabase.storage
+          .from('materials')
+          .createSignedUrl(material.file_path, 60 * 10); // 10 min
+        if (!error && data?.signedUrl) {
+          entries.push([material.id, data.signedUrl]);
+        }
+      }
+      setSignedUrls(Object.fromEntries(entries));
+    })();
+  }, [materials]);
+
+  // Count chunks per material for current user
+  useEffect(() => {
+    (async () => {
+      if (!materials.length || !user?.id) return;
+      const pairs = await Promise.all(
+        materials.map(async (material) => {
+          const { count, error } = await supabase
+            .from("material_chunks")
+            .select("id", { head: true, count: "exact" })
+            .eq("material_id", material.id)
+            .eq("user_id", user.id);
+          if (error) console.warn("chunk count error", material.id, error.message);
+          return [material.id, count ?? 0] as const;
+        })
+      );
+      setChunkCounts(Object.fromEntries(pairs));
+    })();
+  }, [materials, user?.id]);
 
   const fetchMaterials = async () => {
     try {
@@ -137,11 +204,11 @@ const Library = () => {
   };
 
   const handleStartAdaptiveStudy = (material: Material) => {
-    // Check if material has been processed (has extracted text or chunks)
-    if (!material.extracted_text && material.word_count === 0) {
+    const processed = (chunkCounts[material.id] ?? 0) > 0;
+    if (!processed) {
       toast({
-        title: "Material not processed",
-        description: "Please process this material first before starting an AI study session.",
+        title: "Process first",
+        description: "Process the PDF to enable AI study.",
         variant: "destructive"
       });
       return;
@@ -293,19 +360,47 @@ const Library = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMaterials.map((material) => (
-              <MaterialCard
-                key={material.id}
-                material={material}
-                onView={handleView}
-                onDownload={handleDownload}
-                onDelete={handleDelete}
-                onStartAdaptiveStudy={handleStartAdaptiveStudy}
-                onProcessComplete={() => {
-                  fetchMaterials();
-                }}
-              />
-            ))}
+            {filteredMaterials.map((material) => {
+              const processed = (chunkCounts[material.id] ?? 0) > 0;
+              const fileUrl = signedUrls[material.id];
+              const userId = user?.id;
+
+              return (
+                <MaterialCard
+                  key={material.id}
+                  material={material}
+                  onView={handleView}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                  onStartAdaptiveStudy={handleStartAdaptiveStudy}
+                  onProcessComplete={async () => {
+                    // Update chunk counts first
+                    if (userId && material.id) {
+                      const { count } = await supabase
+                        .from("material_chunks")
+                        .select("id", { head: true, count: "exact" })
+                        .eq("material_id", material.id)
+                        .eq("user_id", userId);
+                      setChunkCounts(prev => ({ ...prev, [material.id]: count ?? 0 }));
+                    }
+                    
+                    // Auto-generate questions and navigate to study
+                    toast({
+                      title: "Material processed",
+                      description: "Generating questions…",
+                    });
+                    await generateQuestions(material.id, 6);
+                  }}
+                  // Pass enhanced props for the new functionality
+                  fileUrl={fileUrl}
+                  userId={userId}
+                  processed={processed}
+                  chunkCount={chunkCounts[material.id] ?? 0}
+                  onGenerateQuestions={() => generateQuestions(material.id, 6)}
+                  loadingGeneration={loadingGen === material.id}
+                />
+              );
+            })}
           </div>
         )}
       </main>
