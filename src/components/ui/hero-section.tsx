@@ -1,14 +1,10 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, ChevronDown } from "lucide-react";
-import { LoginDialog } from "@/components/LoginDialog";
+import { ChevronDown } from "lucide-react";
+import { SignupForm } from "@/components/SignupForm";
+import { SignInDialog } from "@/components/SignInDialog";
 
 export function HeroSection() {
-  const [showLoginDialog, setShowLoginDialog] = useState(false);
-
-  const handleStartLearning = () => {
-    setShowLoginDialog(true);
-  };
+  const [showSignInDialog, setShowSignInDialog] = useState(false);
 
   return (
     <section className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center">
@@ -36,15 +32,8 @@ export function HeroSection() {
           helping you achieve deeper understanding of any subject.
         </p>
         
-        <div className="pt-4">
-          <Button 
-            size="lg" 
-            onClick={handleStartLearning}
-            className="bg-gradient-to-r from-brand-purple to-brand-pink hover:from-brand-purple/90 hover:to-brand-pink/90 text-white px-8 py-4 text-lg font-semibold rounded-full transition-all duration-200 hover:scale-105 shadow-lg hover:shadow-xl"
-          >
-            Start Learning
-            <ArrowRight className="ml-2 h-5 w-5" />
-          </Button>
+        <div className="pt-6">
+          <SignupForm onShowSignIn={() => setShowSignInDialog(true)} />
         </div>
       </div>
       
@@ -53,9 +42,9 @@ export function HeroSection() {
         <ChevronDown className="h-4 w-4 text-muted-foreground animate-bounce" />
       </div>
       
-      <LoginDialog 
-        open={showLoginDialog} 
-        onOpenChange={setShowLoginDialog} 
+      <SignInDialog 
+        open={showSignInDialog} 
+        onOpenChange={setShowSignInDialog} 
       />
     </section>
   );
