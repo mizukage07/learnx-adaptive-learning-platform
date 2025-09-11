@@ -1,3 +1,4 @@
+// deno-lint-ignore-file no-explicit-any
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import OpenAI from "npm:openai@4.56.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -10,175 +11,96 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
   try {
-    console.log("[generate-flashcards] Function invoked");
-    
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { headers: corsHeaders });
+    }
+
     if (req.method !== "POST") {
-      return new Response("Method not allowed", { 
-        status: 405,
-        headers: corsHeaders 
-      });
+      return new Response("Method not allowed", { status: 405, headers: corsHeaders });
     }
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace("Bearer ", "");
     if (!token) {
-      console.log("[generate-flashcards] Missing auth token");
-      return new Response("Missing auth token", { 
-        status: 401,
-        headers: corsHeaders 
-      });
+      return new Response("Missing auth token", { status: 401, headers: corsHeaders });
     }
 
-    const { materialId, num_questions = 5 } = await req.json();
-    console.log("[generate-flashcards] Request params:", { materialId, num_questions });
+    const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = Deno.env.toObject();
+    const admin = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
 
-    if (!materialId) {
-      return new Response(JSON.stringify({ error: "materialId required" }), { 
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-    }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const admin = createClient(supabaseUrl, serviceKey);
-
-    // Resolve user from the JWT
     const { data: userRes, error: userErr } = await admin.auth.getUser(token);
-    if (userErr || !userRes.user) {
-      console.error('User auth error:', userErr);
-      return new Response(JSON.stringify({ error: "Invalid user token" }), { 
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    if (userErr || !userRes?.user) {
+      return new Response("Invalid user token", { status: 401, headers: corsHeaders });
     }
     const userId = userRes.user.id;
 
-    console.log("[generate-flashcards] User authenticated:", userId);
-    console.log("[generate-flashcards] Generating questions for material:", materialId);
+    const { materialId, limit = 6 } = await req.json();
+    if (!materialId) {
+      return new Response("materialId required", { status: 400, headers: corsHeaders });
+    }
 
-    // Pull chunks for this user/material
+    // Pull chunks for THIS user & material
     const { data: chunks, error: chunksErr } = await admin
       .from("material_chunks")
       .select("id, chunk_index, content")
       .eq("material_id", materialId)
       .eq("user_id", userId)
-      .order("chunk_index", { ascending: true });
-
-    if (chunksErr) {
-      console.error('Error fetching chunks:', chunksErr);
-      throw new Error(`Failed to fetch chunks: ${chunksErr.message}`);
-    }
-
-    if (!chunks || chunks.length === 0) {
-      console.log("[generate-flashcards] No chunks found for material:", materialId);
-      return new Response(JSON.stringify({ 
-        error: "No processed content found. Please process the material first.",
-        session_meta: { needs_more_context: true, subject: "General" },
-        questions: []
-      }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      .order("chunk_index");
+    if (chunksErr) throw chunksErr;
+    if (!chunks?.length) {
+      return new Response(JSON.stringify({ ok: false, reason: "no_chunks" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
       });
     }
 
-    console.log(`[generate-flashcards] Found ${chunks.length} chunks, generating questions...`);
-
-    // Concatenate content (limit to reasonable size for API)
     const merged = chunks.slice(0, 20).map(c => c.content).join("\n\n");
-
-    const systemPrompt = `You are an expert educational AI that creates high-quality study questions from academic material.
-
-Your response MUST be valid JSON in this exact format:
-{
-  "session_meta": {
-    "subject": "detected subject area",
-    "needs_more_context": false,
-    "notes": "optional notes"
-  },
-  "questions": [
-    {
-      "id": "q1",
-      "difficulty": 1,
-      "qtype": "multiple_choice",
-      "prompt": "Clear, specific question text",
-      "choices": ["Option A", "Option B", "Option C", "Option D"],
-      "answer_key": "Option A", 
-      "concept_tags": ["tag1", "tag2"],
-      "grounding": {
-        "chapter": "1",
-        "section": "1.1", 
-        "page": null,
-        "quote_snippet": "relevant quote from material",
-        "grounding_confidence": "high"
-      },
-      "model_item_id": "q1"
-    }
-  ]
-}
-
-Question types: "multiple_choice", "short_answer", "true_false", "numeric"
-Difficulty levels: 1-5 (1=easy, 5=advanced)
-Generate exactly ${num_questions} questions with a mix of types and difficulties.`;
-
-    const userPrompt = `Material content:\n${merged}\n\nGenerate ${num_questions} study questions from this material. Ensure questions test understanding, not memorization.`;
+    const sys = `You are a helpful tutor. Return STRICT JSON array:
+[{"question_text":"...", "answer_text":"...", "difficulty":"easy|medium|hard"}]
+Length: ${limit}. No prose.`;
 
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       temperature: 0.3,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
+      messages: [{ role: "system", content: sys }, { role: "user", content: merged }],
+      response_format: { type: "json_object" }
     });
 
-    const responseText = completion.choices[0]?.message?.content ?? "{}";
-    console.log('OpenAI raw response:', responseText.substring(0, 500) + '...');
-    
-    let parsedResponse: any = {};
-    try { 
-      parsedResponse = JSON.parse(responseText);
-    } catch (parseErr) {
-      console.error('JSON parse error:', parseErr);
-      console.error('Raw response:', responseText);
-      throw new Error("Failed to parse AI response as JSON");
+    const raw = completion.choices[0]?.message?.content ?? "{}";
+    let parsed: any = {};
+    try { parsed = JSON.parse(raw); } catch {}
+    const list: any[] =
+      Array.isArray(parsed) ? parsed :
+      Array.isArray(parsed?.items) ? parsed.items :
+      Array.isArray(parsed?.questions) ? parsed.questions : [];
+
+    if (!list.length) {
+      return new Response(JSON.stringify({ ok: false, reason: "llm_empty" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
     }
 
-    // Validate response structure
-    if (!parsedResponse.questions || !Array.isArray(parsedResponse.questions)) {
-      console.error('Invalid response structure:', parsedResponse);
-      throw new Error("Invalid response format - no questions array");
-    }
+    const rows = list.slice(0, limit).map((q, i) => ({
+      user_id: userId,
+      material_id: materialId,
+      chunk_id: chunks[i % chunks.length]?.id ?? null,
+      question_text: String(q.question_text ?? q.question ?? ""),
+      answer_text: String(q.answer_text ?? q.answer ?? ""),
+      difficulty: ["easy", "medium", "hard"].includes(String(q.difficulty)) ? q.difficulty : "medium",
+      created_by: "ai"
+    }));
 
-    if (parsedResponse.questions.length === 0) {
-      console.error('No questions generated');
-      throw new Error("AI generated no questions from the material");
-    }
+    const { data: inserted, error: insertErr } =
+      await admin.from("questions").insert(rows).select("*");
+    if (insertErr) throw insertErr;
 
-    console.log(`Successfully generated ${parsedResponse.questions.length} questions`);
-
-    return new Response(JSON.stringify(parsedResponse), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    return new Response(JSON.stringify({ ok: true, questions: inserted }), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
-
-  } catch (error) {
-    console.error("generate-flashcards error:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    
-    return new Response(JSON.stringify({ 
-      error: errorMessage,
-      session_meta: { needs_more_context: true, subject: "General" },
-      questions: []
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  } catch (e) {
+    console.error("generate-flashcards error:", e);
+    return new Response(JSON.stringify({ ok: false, error: String(e?.message ?? e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
   }
 });

@@ -17,13 +17,12 @@ import { Loader2, Brain, CheckCircle, XCircle, ArrowLeft } from "lucide-react";
 type Question = {
   id: string;
   difficulty: string;
-  qtype: string;
-  prompt: string;
-  choices: string[] | null;
-  answer_key: any;
-  concept_tags: string[];
-  grounding: any;
-  model_item_id: string;
+  question_text: string;
+  answer_text: string;
+  created_by: string;
+  chunk_id: string | null;
+  material_id: string;
+  user_id: string;
 };
 
 type GradeResult = {
@@ -117,29 +116,38 @@ export default function AdaptiveStudy() {
       const { data, error } = await supabase.functions.invoke('generate-flashcards', {
         body: {
           materialId,
-          num_questions: 5,
+          limit: 6,
         }
       });
 
       console.log('Function invoke result:', { data, error });
-      const payload = normalizeFnResponse<any>(data, error);
 
-      // Check for function-level errors
-      if (payload?.error) {
-        throw new Error(payload.error);
+      if (error || !data?.ok) {
+        const reason = data?.reason || error?.message || "Unknown error";
+        if (reason === "no_chunks") {
+          throw new Error("No processed content found. Please process the material first.");
+        } else if (reason === "llm_empty") {
+          throw new Error("AI generated no questions from the material");
+        }
+        throw new Error(reason);
       }
 
-      console.log('Generated questions payload:', payload);
-      
-      if (payload?.questions && Array.isArray(payload.questions) && payload.questions.length > 0) {
-        setQuestions(payload.questions);
-        toast({
-          title: "Questions Generated",
-          description: `Generated ${payload.questions.length} adaptive questions`,
-        });
-      } else {
-        throw new Error('No questions were generated from the material content');
-      }
+      // Prefer the function's return:
+      const questions = data.questions;
+
+      // Fallback (or to refresh view) — fetch from DB with your user's RLS:
+      const { data: latest } = await supabase
+        .from("questions")
+        .select("*")
+        .eq("material_id", materialId)
+        .order("created_at", { ascending: false })
+        .limit(12);
+
+      setQuestions(latest ?? questions);
+      toast({
+        title: "Questions Generated",
+        description: `Generated ${(latest ?? questions).length} questions`,
+      });
     } catch (error) {
       console.error('Failed to generate questions:', error);
       toast({
@@ -288,65 +296,24 @@ export default function AdaptiveStudy() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">
-              {currentQuestion.qtype.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              Study Question
             </CardTitle>
             <Badge variant="outline">
-              Level {currentQuestion.difficulty}
+              {currentQuestion.difficulty}
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-base leading-relaxed">{currentQuestion.prompt}</p>
+          <p className="text-base leading-relaxed">{currentQuestion.question_text}</p>
           
-          {currentQuestion.concept_tags.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {currentQuestion.concept_tags.map((tag, index) => (
-                <Badge key={index} variant="secondary" className="text-xs">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          )}
-
           {!showResult && (
             <div className="space-y-4">
-              {currentQuestion.qtype === "multiple_choice" && currentQuestion.choices ? (
-                <RadioGroup value={userResponse} onValueChange={setUserResponse}>
-                  {currentQuestion.choices.map((choice, index) => (
-                    <div key={index} className="flex items-center space-x-2">
-                      <RadioGroupItem value={choice} id={`choice-${index}`} />
-                      <Label htmlFor={`choice-${index}`} className="cursor-pointer">
-                        {choice}
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-              ) : currentQuestion.qtype === "true_false" ? (
-                <RadioGroup value={userResponse} onValueChange={setUserResponse}>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="true" id="true" />
-                    <Label htmlFor="true" className="cursor-pointer">True</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="false" id="false" />
-                    <Label htmlFor="false" className="cursor-pointer">False</Label>
-                  </div>
-                </RadioGroup>
-              ) : currentQuestion.qtype === "numeric" ? (
-                <Input
-                  type="number"
-                  placeholder="Enter your numeric answer"
-                  value={userResponse}
-                  onChange={(e) => setUserResponse(e.target.value)}
-                />
-              ) : (
-                <Textarea
-                  placeholder="Type your answer here..."
-                  value={userResponse}
-                  onChange={(e) => setUserResponse(e.target.value)}
-                  rows={3}
-                />
-              )}
+              <Textarea
+                placeholder="Type your answer here..."
+                value={userResponse}
+                onChange={(e) => setUserResponse(e.target.value)}
+                rows={3}
+              />
 
               <Button 
                 onClick={submitAnswer} 
@@ -382,10 +349,7 @@ export default function AdaptiveStudy() {
                 <div className="space-y-2">
                   <p className="text-sm font-medium">Correct Answer:</p>
                   <p className="text-sm bg-background p-2 rounded">
-                    {typeof lastGrade.correct_answer === 'object' 
-                      ? JSON.stringify(lastGrade.correct_answer)
-                      : String(lastGrade.correct_answer)
-                    }
+                    {currentQuestion.answer_text}
                   </p>
                   
                   {lastGrade.review_recommendation && (

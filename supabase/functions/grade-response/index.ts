@@ -52,14 +52,11 @@ Deno.serve(async (req) => {
 
     // Compose question object for grading
     const questionObj = {
-      id: q.model_item_id,
-      difficulty_level: Number(q.difficulty),
-      type: q.qtype,
-      prompt: q.prompt,
-      choices: q.choices,
-      answer_key: q.answer_key,
-      concept_tags: q.concept_tags,
-      grounding: q.grounding
+      id: q.id,
+      difficulty_level: q.difficulty === 'easy' ? 1 : q.difficulty === 'medium' ? 2 : 3,
+      type: 'short_answer',
+      prompt: q.question_text,
+      answer_key: q.answer_text
     };
 
     const userPrompt = `
@@ -112,11 +109,9 @@ Return strict JSON:
     const { data: attempt } = await supabase.from("attempts").insert({
       question_id: q.id,
       user_id: q.user_id, // Use question's user_id
-      student_response: studentResponse,
-      result: parsed.verdict,
-      feedback_brief: parsed.feedback_brief,
-      correct_answer: parsed.correct_answer,
-      review_recommendation: parsed.review_recommendation
+      user_answer: studentResponse,
+      is_correct: parsed.verdict === "correct",
+      feedback: parsed.feedback_brief
     }).select("*").single();
 
     return new Response(JSON.stringify({ grade: parsed, attempt }), { headers });
