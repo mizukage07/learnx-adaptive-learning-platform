@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SignupForm } from "@/components/SignupForm";
 import { SignInDialog } from "@/components/SignInDialog";
 
 export function HeroSection() {
   const [showSignInDialog, setShowSignInDialog] = useState(false);
+  const [showSignupModal, setShowSignupModal] = useState(false);
 
   return (
     <section className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center">
@@ -33,7 +36,14 @@ export function HeroSection() {
         </p>
         
         <div className="pt-6">
-          <SignupForm onShowSignIn={() => setShowSignInDialog(true)} />
+          <Button 
+            size="lg"
+            onClick={() => setShowSignupModal(true)}
+            className="bg-gradient-to-r from-brand-purple to-brand-pink hover:from-brand-purple/90 hover:to-brand-pink/90 text-white h-14 px-8 text-lg font-semibold rounded-full transition-all duration-200 hover:scale-105 shadow-lg hover:shadow-xl"
+          >
+            Start Learning
+            <ArrowRight className="ml-2 h-5 w-5" />
+          </Button>
         </div>
       </div>
       
@@ -48,6 +58,18 @@ export function HeroSection() {
           onOpenChange={setShowSignInDialog} 
         />
       )}
+      
+      <Dialog open={showSignupModal} onOpenChange={setShowSignupModal}>
+        <DialogContent className="w-full max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold text-center">Get Started</DialogTitle>
+          </DialogHeader>
+          <SignupForm onShowSignIn={() => {
+            setShowSignupModal(false);
+            setShowSignInDialog(true);
+          }} />
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
