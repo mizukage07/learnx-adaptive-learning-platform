@@ -16,6 +16,8 @@ serve(async (req) => {
   }
 
   try {
+    console.log("[generate-flashcards] Function invoked");
+    
     if (req.method !== "POST") {
       return new Response("Method not allowed", { 
         status: 405,
@@ -26,6 +28,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace("Bearer ", "");
     if (!token) {
+      console.log("[generate-flashcards] Missing auth token");
       return new Response("Missing auth token", { 
         status: 401,
         headers: corsHeaders 
@@ -33,6 +36,7 @@ serve(async (req) => {
     }
 
     const { materialId, num_questions = 5 } = await req.json();
+    console.log("[generate-flashcards] Request params:", { materialId, num_questions });
 
     if (!materialId) {
       return new Response(JSON.stringify({ error: "materialId required" }), { 
@@ -56,7 +60,8 @@ serve(async (req) => {
     }
     const userId = userRes.user.id;
 
-    console.log('Generating questions for material:', materialId, 'user:', userId);
+    console.log("[generate-flashcards] User authenticated:", userId);
+    console.log("[generate-flashcards] Generating questions for material:", materialId);
 
     // Pull chunks for this user/material
     const { data: chunks, error: chunksErr } = await admin
@@ -72,7 +77,7 @@ serve(async (req) => {
     }
 
     if (!chunks || chunks.length === 0) {
-      console.log('No chunks found for material:', materialId);
+      console.log("[generate-flashcards] No chunks found for material:", materialId);
       return new Response(JSON.stringify({ 
         error: "No processed content found. Please process the material first.",
         session_meta: { needs_more_context: true, subject: "General" },
@@ -83,7 +88,7 @@ serve(async (req) => {
       });
     }
 
-    console.log(`Found ${chunks.length} chunks, generating questions...`);
+    console.log(`[generate-flashcards] Found ${chunks.length} chunks, generating questions...`);
 
     // Concatenate content (limit to reasonable size for API)
     const merged = chunks.slice(0, 20).map(c => c.content).join("\n\n");

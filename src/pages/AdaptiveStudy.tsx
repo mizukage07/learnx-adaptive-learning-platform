@@ -92,12 +92,16 @@ export default function AdaptiveStudy() {
     }
 
     // Check if material has chunks before generating
+    console.log('Checking for material chunks...', { materialId });
     const { count: chunkCount } = await supabase
       .from('material_chunks')
       .select('*', { count: 'exact', head: true })
       .eq('material_id', materialId);
 
+    console.log('Chunk count:', chunkCount);
+
     if ((chunkCount ?? 0) === 0) {
+      console.log('No chunks found, redirecting to library');
       toast({
         title: "Material Not Processed",
         description: "Please process the material first before generating questions.",
@@ -109,6 +113,7 @@ export default function AdaptiveStudy() {
 
     setIsGenerating(true);
     try {
+      console.log('Invoking generate-flashcards function...', { materialId });
       const { data, error } = await supabase.functions.invoke('generate-flashcards', {
         body: {
           materialId,
@@ -116,6 +121,7 @@ export default function AdaptiveStudy() {
         }
       });
 
+      console.log('Function invoke result:', { data, error });
       const payload = normalizeFnResponse<any>(data, error);
 
       // Check for function-level errors
@@ -123,7 +129,7 @@ export default function AdaptiveStudy() {
         throw new Error(payload.error);
       }
 
-      console.log('Generated questions:', payload);
+      console.log('Generated questions payload:', payload);
       
       if (payload?.questions && Array.isArray(payload.questions) && payload.questions.length > 0) {
         setQuestions(payload.questions);
