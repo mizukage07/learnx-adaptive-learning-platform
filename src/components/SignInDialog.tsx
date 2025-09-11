@@ -31,24 +31,17 @@ export function SignInDialog({ open, onOpenChange, onShowSignUp }: SignInDialogP
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Auto-redirect when a session appears and close dialog
+  // Only redirect on new sign-in when dialog is open
   useEffect(() => {
-    const sub = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
+    const sub = supabase.auth.onAuthStateChange((event) => {
+      // Redirect ONLY on a new sign-in, and only if the dialog is actually open
+      if (open && event === "SIGNED_IN") {
         onOpenChange(false);
         navigate("/create-flashcard", { replace: true });
       }
     });
     return () => sub.data.subscription.unsubscribe();
-  }, [navigate, onOpenChange]);
-
-  // Fallback redirect for existing sessions
-  useEffect(() => {
-    if (user && !loading) {
-      onOpenChange(false);
-      navigate("/create-flashcard", { replace: true });
-    }
-  }, [user, loading, navigate, onOpenChange]);
+  }, [open, navigate, onOpenChange]);
 
   // Reset form state when dialog closes
   useEffect(() => {

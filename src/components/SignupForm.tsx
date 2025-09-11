@@ -22,22 +22,15 @@ export function SignupForm({ onShowSignIn }: SignupFormProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Auto-redirect when a session appears
+  // Only redirect on new sign-in
   useEffect(() => {
-    const sub = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
+    const sub = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN") {
         navigate("/create-flashcard", { replace: true });
       }
     });
     return () => sub.data.subscription.unsubscribe();
   }, [navigate]);
-
-  // Fallback redirect for existing sessions
-  useEffect(() => {
-    if (user && !loading) {
-      navigate("/create-flashcard", { replace: true });
-    }
-  }, [user, loading, navigate]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();

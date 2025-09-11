@@ -61,10 +61,12 @@ export function Navigation({ className }: NavigationProps) {
         </Button>
       </div>
       
-      <SignInDialog 
-        open={showSignInDialog} 
-        onOpenChange={setShowSignInDialog} 
-      />
+      {showSignInDialog && (
+        <SignInDialog 
+          open={showSignInDialog} 
+          onOpenChange={setShowSignInDialog} 
+        />
+      )}
     </nav>
   );
 }

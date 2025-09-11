@@ -42,10 +42,12 @@ export function HeroSection() {
         <ChevronDown className="h-4 w-4 text-muted-foreground animate-bounce" />
       </div>
       
-      <SignInDialog 
-        open={showSignInDialog} 
-        onOpenChange={setShowSignInDialog} 
-      />
+      {showSignInDialog && (
+        <SignInDialog 
+          open={showSignInDialog} 
+          onOpenChange={setShowSignInDialog} 
+        />
+      )}
     </section>
   );
 }
