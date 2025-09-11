@@ -91,20 +91,28 @@ export default function AdaptiveStudy() {
       return;
     }
 
+    // Check if material has chunks before generating
+    const { count: chunkCount } = await supabase
+      .from('material_chunks')
+      .select('*', { count: 'exact', head: true })
+      .eq('material_id', materialId);
+
+    if ((chunkCount ?? 0) === 0) {
+      toast({
+        title: "Material Not Processed",
+        description: "Please process the material first before generating questions.",
+        variant: "destructive",
+      });
+      navigate("/library");
+      return;
+    }
+
     setIsGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke('generate-flashcards', {
         body: {
           materialId,
-          subject: material?.subject || "General",
-          learning_goals: material?.key_concepts || ["Understanding key concepts"],
           num_questions: 5,
-          start_level: 1,
-          mix_question_types: true,
-          max_choices: 4,
-          allow_math: true,
-          units_policy: "SI only",
-          numeric_tolerance: 1
         }
       });
 
@@ -112,34 +120,29 @@ export default function AdaptiveStudy() {
 
       // Check for function-level errors
       if (payload?.error) {
-        throw new Error(payload.message || payload.error);
+        throw new Error(payload.error);
       }
 
       console.log('Generated questions:', payload);
       
-      if (payload?.session_meta && payload?.questions && Array.isArray(payload.questions)) {
-        setQuestions(payload.questions);
-        toast({
-          title: "Questions Generated",
-          description: `Generated ${payload.questions.length} adaptive questions`,
-        });
-      } else if (payload?.questions && Array.isArray(payload.questions)) {
-        // Fallback for simpler response format
+      if (payload?.questions && Array.isArray(payload.questions) && payload.questions.length > 0) {
         setQuestions(payload.questions);
         toast({
           title: "Questions Generated",
           description: `Generated ${payload.questions.length} adaptive questions`,
         });
       } else {
-        throw new Error('Invalid response format - no questions array found');
+        throw new Error('No questions were generated from the material content');
       }
     } catch (error) {
       console.error('Failed to generate questions:', error);
       toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to generate questions. Please ensure the material is processed and you have sufficient content.",
+        title: "Question Generation Failed",
+        description: error instanceof Error ? error.message : "Failed to generate questions. Please ensure the material is processed.",
         variant: "destructive",
       });
+      // Navigate back to library on failure
+      navigate("/library");
     } finally {
       setIsGenerating(false);
     }

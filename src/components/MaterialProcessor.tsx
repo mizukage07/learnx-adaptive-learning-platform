@@ -90,18 +90,21 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
     }));
 
     try {
-      // Use any to bypass TypeScript errors for non-existent tables
-      const { error } = await (supabase as any).from("material_chunks").insert(rows);
+      console.log('Inserting chunks into database...', { count: rows.length, materialId, userId });
+      const { error } = await supabase.from("material_chunks").insert(rows);
       if (error) {
-        // Graceful fallback if table doesn't exist yet
-        console.warn("material_chunks table not found, falling back to simulation");
-        await simulate();
-        return;
+        console.error('Database insertion error:', error);
+        throw new Error(`Failed to save chunks: ${error.message}`);
       }
+      console.log('Successfully inserted chunks into material_chunks');
     } catch (err) {
-      console.warn("Failed to insert into material_chunks, falling back to simulation:", err);
-      await simulate();
-      return;
+      console.error("Failed to insert into material_chunks:", err);
+      toast({
+        title: "Database Error",
+        description: err instanceof Error ? err.message : "Failed to save processed chunks",
+        variant: "destructive"
+      });
+      throw err;
     }
 
     setProgress(100);
