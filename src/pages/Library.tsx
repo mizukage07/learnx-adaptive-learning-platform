@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ interface Material {
 
 const Library = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,7 +43,7 @@ const Library = () => {
   const [viewingMaterial, setViewingMaterial] = useState<Material | null>(null);
 
   const navigateToUpload = () => {
-    window.location.href = '/upload';
+    navigate('/upload');
   };
 
   useEffect(() => {
@@ -134,7 +136,7 @@ const Library = () => {
   };
 
   const handleStartAdaptiveStudy = (material: Material) => {
-    window.location.href = `/study/${material.id}`;
+    navigate(`/study/${material.id}`);
   };
 
   const handleDelete = async (material: Material) => {

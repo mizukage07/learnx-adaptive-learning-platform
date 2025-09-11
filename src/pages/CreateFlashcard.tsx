@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ interface Material {
 
 const CreateFlashcard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const [course, setCourse] = useState("");
   const [customCourse, setCustomCourse] = useState("");
@@ -69,7 +70,7 @@ const CreateFlashcard = () => {
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards" },
-    { icon: Plus, label: "Create Flashcard", href: "/create-flashcard", active: true },
+    { icon: Plus, label: "Create Flashcard", href: "/create-flashcard" },
     { icon: Upload, label: "Upload Material", href: "/upload" },
     { icon: Library, label: "Library", href: "/library" },
   ];
@@ -137,31 +138,33 @@ const CreateFlashcard = () => {
     <div className="min-h-screen bg-background flex">
       {/* Sidebar */}
       <div className="w-64 bg-sidebar border-r border-sidebar-border p-4">
-        <div 
-          className="flex items-center space-x-2 mb-8 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-          onClick={() => navigate("/")}
+        <Link 
+          to="/" 
+          className="flex items-center space-x-2 mb-8 hover:opacity-80 transition-opacity duration-200"
         >
           <div className="w-8 h-8 bg-gradient-to-r from-brand-purple to-brand-pink rounded-lg flex items-center justify-center">
             <span className="text-white font-bold text-sm">FL</span>
           </div>
           <span className="text-sidebar-foreground font-semibold text-xl">FlashLearn</span>
-        </div>
+        </Link>
 
         <nav className="space-y-2">
           {sidebarItems.map((item) => (
-            <Link
+            <NavLink
               key={item.label}
               to={item.href}
-              className={cn(
-                "flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors duration-200",
-                item.active
-                  ? "bg-brand-purple text-white"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors duration-200",
+                  isActive
+                    ? "bg-brand-purple text-white"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )
+              }
             >
               <item.icon className="h-5 w-5" />
               <span>{item.label}</span>
-            </Link>
+            </NavLink>
           ))}
         </nav>
       </div>
