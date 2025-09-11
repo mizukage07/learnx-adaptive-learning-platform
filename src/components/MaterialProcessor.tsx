@@ -15,14 +15,22 @@ interface MaterialProcessorProps {
 }
 
 function chunkText(text: string, max = 1500, overlap = 150): string[] {
+  const cleaned = (text ?? "").toString();
+  if (!cleaned.length) return [];
+
+  const safeMax = Math.max(1, Math.floor(max));
+  let safeOverlap = Math.max(0, Math.floor(overlap));
+  if (safeOverlap >= safeMax) {
+    // Ensure progress moves forward to avoid infinite loop on short texts
+    safeOverlap = Math.floor(safeMax / 3);
+  }
+  const step = Math.max(1, safeMax - safeOverlap);
+
   const chunks: string[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const end = Math.min(i + max, text.length);
-    chunks.push(text.slice(i, end));
-    i = end - overlap;
-    if (i < 0) i = 0;
-    if (i >= text.length) break;
+  for (let start = 0; start < cleaned.length; start += step) {
+    const end = Math.min(start + safeMax, cleaned.length);
+    chunks.push(cleaned.slice(start, end));
+    if (end >= cleaned.length) break;
   }
   return chunks;
 }
