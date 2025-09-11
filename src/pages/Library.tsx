@@ -153,12 +153,23 @@ const Library = () => {
   };
 
   const getSignedUrl = async (material: Material) => {
+    if (!user) {
+      console.log('No authenticated user for signed URL');
+      return null;
+    }
+    
     try {
+      console.log('Getting signed URL for:', material.file_path);
       const { data, error } = await supabase.storage
         .from('materials')
         .createSignedUrl(material.file_path, 60 * 60); // 1 hour expiry
       
-      if (error) throw error;
+      if (error) {
+        console.error('Signed URL error:', error);
+        throw error;
+      }
+      
+      console.log('Generated signed URL successfully');
       return data.signedUrl;
     } catch (error) {
       console.error('Error getting signed URL:', error);
@@ -343,6 +354,7 @@ const Library = () => {
                         fileUrl={signedUrls[material.id]}
                         userId={user?.id}
                         onComplete={() => {
+                          console.log('MaterialProcessor completed for:', material.id);
                           fetchMaterials();
                           setProcessingMaterials(prev => {
                             const newSet = new Set(prev);

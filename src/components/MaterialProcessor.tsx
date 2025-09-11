@@ -44,11 +44,16 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
   };
 
   const realProcess = async () => {
+    console.log('MaterialProcessor realProcess called:', { fileUrl: !!fileUrl, userId: !!userId });
+    
     if (!fileUrl || !userId) {
+      console.log('Falling back to simulation - missing:', { fileUrl: !fileUrl, userId: !userId });
       await simulate();
       return;
     }
 
+    console.log('Starting real PDF processing...');
+    
     // 1) Fetch file
     setProgress(10);
     const res = await fetch(fileUrl);
@@ -58,6 +63,8 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
     setProgress(35);
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     let fullText = "";
+    console.log(`Processing PDF with ${pdf.numPages} pages...`);
+    
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
       const tc = await page.getTextContent();
@@ -66,11 +73,14 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
       setProgress(Math.min(35 + Math.round((p / pdf.numPages) * 30), 70)); // up to ~70%
     }
 
+    console.log(`Extracted ${fullText.length} characters from PDF`);
+
     // 3) Chunk
     const chunks = chunkText(fullText);
     setProgress(80);
+    console.log(`Created ${chunks.length} chunks`);
 
-    // 4) Insert rows into material_chunks (if table exists)
+    // 4) Insert rows into material_chunks
     const rows = chunks.map((content, i) => ({
       material_id: materialId,
       user_id: userId,
@@ -136,7 +146,7 @@ export function MaterialProcessor({ materialId, fileUrl, userId, onComplete }: M
           <br />
           {!fileUrl || !userId ? (
             <span className="text-xs text-orange-600">
-              Tip: pass <code>fileUrl</code> and <code>userId</code> props to enable real processing; otherwise this runs a safe simulation.
+              Debug: fileUrl={!!fileUrl}, userId={!!userId} - Running simulation mode
             </span>
           ) : (
             <span className="text-xs text-emerald-600">
