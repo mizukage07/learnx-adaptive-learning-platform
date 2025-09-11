@@ -1,9 +1,7 @@
-// Vite-friendly PDF.js worker bootstrap
-// eslint-disable-next-line
-// @ts-ignore
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
+// Vite-friendly PDF.js worker setup
 import * as pdfjsLib from "pdfjs-dist";
 
-(pdfjsLib as any).GlobalWorkerOptions.workerSrc = workerUrl;
+// Use CDN worker for better compatibility
+(pdfjsLib as any).GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 export { pdfjsLib };
