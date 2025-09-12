@@ -279,22 +279,7 @@ export type Database = {
       }
     }
     Views: {
-      user_flashcards_unified: {
-        Row: {
-          answer_text: string | null
-          course: string | null
-          created_at: string | null
-          difficulty: string | null
-          id: string | null
-          material_id: string | null
-          material_title: string | null
-          question_text: string | null
-          source: string | null
-          subject: string | null
-          user_id: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       update_mastery: {

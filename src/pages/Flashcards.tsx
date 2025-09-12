@@ -1,38 +1,65 @@
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { FlipCard } from "@/components/ui/flip-card";
-import { BookOpen, Upload, Library, Plus, Edit, Trash2, Filter, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { BookOpen, Upload, Library, Plus, Filter, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-interface Flashcard {
-  id: string;
-  subject: string;
-  course?: string;
+type ManualCardRow = {
+  id: number;
   question: string;
   answer: string;
-  difficulty: string;
+  subject: string | null;
+  course: string | null;
   created_at: string;
-  material_id?: string;
-  materials?: {
-    id: string;
-    title: string;
-  };
-}
+};
 
-const Flashcards = () => {
-  const navigate = useNavigate();
+type AiQuestionRow = {
+  id: string;
+  material_id: string | null;
+  question_text: string;
+  answer_text: string;
+  difficulty: string | null;
+  created_at: string;
+  materials?: { title: string | null; subject: string | null; course: string | null } | null;
+};
+
+type UnifiedFlashcard = {
+  id: string;
+  source: "manual" | "ai";
+  question: string;
+  answer: string;
+  subject: string | null;
+  course: string | null;
+  createdAt: string;
+  // AI-only extras
+  difficulty?: "easy" | "medium" | "hard" | null;
+  materialId?: string | null;
+  materialTitle?: string | null;
+};
+
+export default function FlashcardsPage() {
   const { toast } = useToast();
-  const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
-  const [currentCardIndex, setCurrentCardIndex] = useState(0);
-  const [selectedSubject, setSelectedSubject] = useState<string>("all");
-  const [selectedCourse, setSelectedCourse] = useState<string>("all");
-  const [isLoading, setIsLoading] = useState(true);
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(true);
+  const [manual, setManual] = useState<ManualCardRow[]>([]);
+  const [ai, setAi] = useState<AiQuestionRow[]>([]);
+
+  const [q, setQ] = useState("");
+  const [subject, setSubject] = useState<string>("__all__");
+  const [course, setCourse] = useState<string>("__all__");
 
   const sidebarItems = [
     { icon: BookOpen, label: "Flashcards", href: "/flashcards", active: true },
@@ -41,173 +68,110 @@ const Flashcards = () => {
     { icon: Library, label: "Library", href: "/library" },
   ];
 
-  // Get unique subjects and courses from flashcards
-  const uniqueSubjects = useMemo(() => {
-    const subjects = Array.from(new Set(flashcards.map(card => card.subject)));
-    return subjects.sort();
-  }, [flashcards]);
-
-  const uniqueCourses = useMemo(() => {
-    const filteredFlashcards = selectedSubject === "all" 
-      ? flashcards 
-      : flashcards.filter(card => card.subject === selectedSubject);
-    const courses = Array.from(new Set(filteredFlashcards.map(card => card.course).filter(Boolean)));
-    return courses.sort();
-  }, [flashcards, selectedSubject]);
-
-  // Filter flashcards based on selected subject and course
-  const filteredFlashcards = useMemo(() => {
-    return flashcards.filter(card => {
-      const subjectMatch = selectedSubject === "all" || card.subject === selectedSubject;
-      const courseMatch = selectedCourse === "all" || card.course === selectedCourse;
-      return subjectMatch && courseMatch;
-    });
-  }, [flashcards, selectedSubject, selectedCourse]);
-
-  // Reset current card index when filters change
+  // Fetch both sources
   useEffect(() => {
-    setCurrentCardIndex(0);
-  }, [selectedSubject, selectedCourse]);
-
-  // Reset course filter when subject filter changes
-  useEffect(() => {
-    if (selectedSubject !== "all") {
-      setSelectedCourse("all");
-    }
-  }, [selectedSubject]);
-
-  useEffect(() => {
-    const fetchFlashcards = async () => {
+    (async () => {
+      setLoading(true);
       try {
-        const { data, error } = await supabase
-          .from('Cards')
-          .select(`
-            *,
-            materials (
-              id,
-              title
-            )
-          `)
-          .order('created_at', { ascending: false });
+        // MANUAL
+        const { data: manualRows, error: mErr } = await supabase
+          .from("Cards")
+          .select("id, question, answer, subject, course, created_at")
+          .order("created_at", { ascending: false });
+        if (mErr) throw mErr;
+        setManual(manualRows ?? []);
 
-        if (error) {
-          console.error('Error fetching flashcards:', error);
-          toast({
-            title: "Error",
-            description: "Failed to load flashcards. Please try again.",
-            variant: "destructive",
-          });
-          return;
-        }
-
-        // Transform the data to match our interface
-        const transformedData = (data || []).map(card => ({
-          ...card,
-          id: card.id.toString(),
-          difficulty: "Medium", // Default since it's not in the database yet
-          created_at: card.created_at
-        }));
-
-        setFlashcards(transformedData);
-      } catch (error) {
-        console.error('Error fetching flashcards:', error);
+        // AI (join materials for subject/course/title)
+        const { data: aiRows, error: aErr } = await supabase
+          .from("questions")
+          .select(
+            `
+            id,
+            material_id,
+            question_text,
+            answer_text,
+            difficulty,
+            created_at,
+            materials:material_id ( title, subject, course )
+          `
+          )
+          .eq("created_by", "ai")
+          .order("created_at", { ascending: false });
+        if (aErr) throw aErr;
+        setAi(aiRows ?? []);
+      } catch (e: any) {
         toast({
-          title: "Error",
-          description: "Failed to load flashcards. Please try again.",
+          title: "Couldn't load flashcards",
+          description: e?.message || String(e),
           variant: "destructive",
         });
       } finally {
-        setIsLoading(false);
+        setLoading(false);
       }
-    };
-
-    fetchFlashcards();
+    })();
   }, [toast]);
 
-  const clearFilters = () => {
-    setSelectedSubject("all");
-    setSelectedCourse("all");
-  };
-
-  const handleDeleteFlashcard = async (id: string) => {
-    try {
-      const { error } = await supabase
-        .from('Cards')
-        .delete()
-        .eq('id', parseInt(id));
-
-      if (error) {
-        console.error('Error deleting flashcard:', error);
-        toast({
-          title: "Error",
-          description: "Failed to delete flashcard. Please try again.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const updatedFlashcards = flashcards.filter(card => card.id !== id);
-      setFlashcards(updatedFlashcards);
-      
-      toast({
-        title: "Success",
-        description: "Flashcard deleted successfully!",
-      });
-
-      // Adjust current index if necessary
-      if (currentCardIndex >= filteredFlashcards.length - 1) {
-        setCurrentCardIndex(Math.max(0, filteredFlashcards.length - 2));
-      }
-    } catch (error) {
-      console.error('Error deleting flashcard:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete flashcard. Please try again.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleEditFlashcard = (id: string) => {
-    navigate(`/create-flashcard?edit=${id}`);
-  };
-
-  const goToNextCard = () => {
-    setCurrentCardIndex((prevIndex) => 
-      prevIndex < filteredFlashcards.length - 1 ? prevIndex + 1 : 0
+  // Combine into a single list
+  const unified: UnifiedFlashcard[] = useMemo(() => {
+    const m = (manual ?? []).map<UnifiedFlashcard>((r) => ({
+      id: `manual-${r.id}`,
+      source: "manual",
+      question: r.question,
+      answer: r.answer,
+      subject: r.subject ?? null,
+      course: r.course ?? null,
+      createdAt: r.created_at,
+    }));
+    const a = (ai ?? []).map<UnifiedFlashcard>((r) => ({
+      id: `ai-${r.id}`,
+      source: "ai",
+      question: r.question_text,
+      answer: r.answer_text,
+      subject: r.materials?.subject ?? null,
+      course: r.materials?.course ?? null,
+      createdAt: r.created_at,
+      difficulty: (r.difficulty as any) ?? null,
+      materialId: r.material_id ?? null,
+      materialTitle: r.materials?.title ?? null,
+    }));
+    // newest first
+    return [...a, ...m].sort(
+      (x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()
     );
-  };
+  }, [manual, ai]);
 
-  const goToPreviousCard = () => {
-    setCurrentCardIndex((prevIndex) => 
-      prevIndex > 0 ? prevIndex - 1 : filteredFlashcards.length - 1
-    );
-  };
+  // Build Subject/Course options from everything we have
+  const subjectOptions = useMemo(() => {
+    const set = new Set<string>();
+    unified.forEach((u) => u.subject && set.add(u.subject));
+    return Array.from(set).sort();
+  }, [unified]);
 
-  const handleDifficultyChange = async (id: string, newDifficulty: string) => {
-    // For now, just update local state since difficulty isn't in the database yet
-    const updatedFlashcards = flashcards.map(card => 
-      card.id === id ? { ...card, difficulty: newDifficulty } : card
-    );
-    setFlashcards(updatedFlashcards);
-    
-    toast({
-      title: "Difficulty Updated",
-      description: "Difficulty level has been updated locally.",
+  const courseOptions = useMemo(() => {
+    const set = new Set<string>();
+    unified.forEach((u) => u.course && set.add(u.course));
+    return Array.from(set).sort();
+  }, [unified]);
+
+  // Apply filters + search
+  const filtered = useMemo(() => {
+    const qlc = q.trim().toLowerCase();
+    return unified.filter((u) => {
+      const okSubject = subject === "__all__" || (u.subject ?? "") === subject;
+      const okCourse = course === "__all__" || (u.course ?? "") === course;
+      const okSearch =
+        !qlc ||
+        u.question.toLowerCase().includes(qlc) ||
+        u.answer.toLowerCase().includes(qlc) ||
+        (u.materialTitle ?? "").toLowerCase().includes(qlc);
+      return okSubject && okCourse && okSearch;
     });
-  };
+  }, [unified, q, subject, course]);
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty.toLowerCase()) {
-      case "easy":
-        return "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400";
-      case "medium":
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
-      case "hard":
-        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
-      default:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400";
-    }
+  const clearFilters = () => {
+    setSubject("__all__");
+    setCourse("__all__");
+    setQ("");
   };
 
   return (
@@ -248,57 +212,56 @@ const Flashcards = () => {
         <div className="max-w-6xl mx-auto space-y-8">
           <div>
             <h1 className="text-3xl font-bold text-foreground mb-2">Flashcards</h1>
-            <p className="text-muted-foreground">Review your flashcards and test your knowledge</p>
+            <p className="text-muted-foreground">
+              Review all your flashcards from manual creation and AI-generated questions
+            </p>
           </div>
 
-          {/* Filter Menu */}
-          {flashcards.length > 0 && (
-            <Card className="p-4 bg-card border-border">
-              <div className="flex items-center gap-4 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Filter className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium text-foreground">Filter by:</span>
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">Subject:</span>
-                  <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                    <SelectTrigger className="w-40 bg-input border-border">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Subjects</SelectItem>
-                      {uniqueSubjects.map((subject) => (
-                        <SelectItem key={subject} value={subject}>
-                          {subject.charAt(0).toUpperCase() + subject.slice(1)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+          {/* Filter and Search */}
+          <Card className="p-4 bg-card border-border">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-center gap-2">
+                <Filter className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium text-foreground">Filter & Search:</span>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">Course:</span>
-                  <Select 
-                    value={selectedCourse} 
-                    onValueChange={setSelectedCourse}
-                    disabled={selectedSubject === "all"}
-                  >
-                    <SelectTrigger className="w-40 bg-input border-border">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Courses</SelectItem>
-                      {uniqueCourses.map((course) => (
-                        <SelectItem key={course} value={course}>
-                          {course}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="flex flex-col gap-2 md:flex-row md:items-center">
+                <Input
+                  placeholder="Search question/answer/material…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  className="md:w-80 bg-input border-border"
+                />
 
-                {(selectedSubject !== "all" || selectedCourse !== "all") && (
+                <Select value={subject} onValueChange={setSubject}>
+                  <SelectTrigger className="w-44 bg-input border-border">
+                    <SelectValue placeholder="Subject" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All subjects</SelectItem>
+                    {subjectOptions.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={course} onValueChange={setCourse}>
+                  <SelectTrigger className="w-44 bg-input border-border">
+                    <SelectValue placeholder="Course" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All courses</SelectItem>
+                    {courseOptions.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {(subject !== "__all__" || course !== "__all__" || q) && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -306,29 +269,29 @@ const Flashcards = () => {
                     className="border-border hover:bg-accent"
                   >
                     <X className="h-3 w-3 mr-1" />
-                    Clear Filters
+                    Clear
                   </Button>
                 )}
-
-                <div className="ml-auto text-sm text-muted-foreground">
-                  Showing {filteredFlashcards.length} of {flashcards.length} cards
-                </div>
               </div>
-            </Card>
-          )}
+            </div>
 
-          {isLoading ? (
+            <div className="mt-2 text-sm text-muted-foreground">
+              Showing {filtered.length} of {unified.length} flashcards
+            </div>
+          </Card>
+
+          {loading ? (
             <Card className="p-8 text-center bg-card border-border">
-              <p className="text-muted-foreground">Loading flashcards...</p>
+              <p className="text-muted-foreground">Loading flashcards…</p>
             </Card>
-          ) : filteredFlashcards.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <Card className="p-8 text-center bg-card border-border">
               <h2 className="text-xl font-semibold text-foreground mb-2">
-                {flashcards.length === 0 ? "No flashcards yet" : "No flashcards match your filters"}
+                {unified.length === 0 ? "No flashcards yet" : "No flashcards match your filters"}
               </h2>
               <p className="text-muted-foreground mb-6">
-                {flashcards.length === 0 
-                  ? "Create your first flashcard to start studying" 
+                {unified.length === 0 
+                  ? "Create your first flashcard or upload materials to generate AI flashcards" 
                   : "Try adjusting your filters or create new flashcards"
                 }
               </p>
@@ -340,7 +303,15 @@ const Flashcards = () => {
                   <Plus className="h-4 w-4 mr-2" />
                   Create Flashcard
                 </Button>
-                {flashcards.length > 0 && (
+                <Button
+                  onClick={() => navigate("/upload")}
+                  variant="outline"
+                  className="border-border hover:bg-accent"
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Material
+                </Button>
+                {unified.length > 0 && (
                   <Button
                     variant="outline"
                     onClick={clearFilters}
@@ -353,64 +324,84 @@ const Flashcards = () => {
               </div>
             </Card>
           ) : (
-            <div className="space-y-6">
-              {/* Card counter and source material */}
-              <div className="text-center space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Card {currentCardIndex + 1} of {filteredFlashcards.length}
-                </p>
-                {filteredFlashcards[currentCardIndex].materials && (
-                  <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                    <BookOpen className="h-3 w-3" />
-                    <span>Source: {filteredFlashcards[currentCardIndex].materials.title}</span>
-                  </div>
-                )}
-              </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((fc) => (
+                <Card key={fc.id} className="shadow-sm bg-card border-border">
+                  <CardHeader className="space-y-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant={fc.source === "ai" ? "default" : "secondary"}>
+                        {fc.source === "ai" ? "AI Generated" : "Manual"}
+                      </Badge>
+                      {fc.source === "ai" && fc.difficulty && (
+                        <Badge variant="outline" className="capitalize">
+                          {fc.difficulty}
+                        </Badge>
+                      )}
+                      {fc.subject && <Badge variant="outline">{fc.subject}</Badge>}
+                      {fc.course && <Badge variant="outline">{fc.course}</Badge>}
+                    </div>
 
-              {/* Current flashcard */}
-              <div className="max-w-2xl mx-auto">
-                <FlipCard
-                  key={filteredFlashcards[currentCardIndex].id}
-                  question={filteredFlashcards[currentCardIndex].question}
-                  answer={filteredFlashcards[currentCardIndex].answer}
-                  subject={filteredFlashcards[currentCardIndex].subject}
-                  course={filteredFlashcards[currentCardIndex].course}
-                  difficulty={filteredFlashcards[currentCardIndex].difficulty}
-                  flashcardId={filteredFlashcards[currentCardIndex].id}
-                  onSubmitAnswer={(userAnswer) => {
-                    console.log("User answered:", userAnswer);
-                    // TODO: Implement difficulty tracking logic
-                  }}
-                  onNextCard={goToNextCard}
-                  onEdit={handleEditFlashcard}
-                  onDelete={handleDeleteFlashcard}
-                  onDifficultyChange={handleDifficultyChange}
-                />
-              </div>
+                    <CardTitle className="text-base">
+                      {fc.source === "ai" && fc.materialTitle ? (
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <BookOpen className="h-3 w-3" />
+                          <span className="text-sm">From: {fc.materialTitle}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">Flashcard</span>
+                      )}
+                    </CardTitle>
+                  </CardHeader>
 
-              {/* Navigation buttons */}
-              <div className="flex justify-center gap-4">
-                <Button
-                  variant="outline"
-                  onClick={goToPreviousCard}
-                  disabled={filteredFlashcards.length <= 1}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={goToNextCard}
-                  disabled={filteredFlashcards.length <= 1}
-                >
-                  Next
-                </Button>
-              </div>
+                  <CardContent className="space-y-3">
+                    <div>
+                      <div className="text-xs font-medium uppercase text-muted-foreground mb-1">
+                        Question
+                      </div>
+                      <div className="text-sm line-clamp-3">{fc.question}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium uppercase text-muted-foreground mb-1">
+                        Answer
+                      </div>
+                      <div className="text-sm line-clamp-3">{fc.answer}</div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2">
+                      {fc.source === "ai" && fc.materialId ? (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => navigate(`/study/${fc.materialId}`)}
+                            className="bg-brand-purple hover:bg-brand-purple/90 text-white text-xs"
+                          >
+                            Study Material
+                          </Button>
+                          <Link
+                            to={`/material/${fc.materialId}`}
+                            className="text-xs text-brand-purple underline-offset-2 hover:underline"
+                          >
+                            View Document
+                          </Link>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate(`/create-flashcard?edit=${fc.id.replace('manual-', '')}`)}
+                          className="text-xs"
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           )}
         </div>
       </div>
     </div>
   );
-};
-
-export default Flashcards;
+}
