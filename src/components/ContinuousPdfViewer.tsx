@@ -11,6 +11,9 @@ interface ContinuousPdfViewerRef {
   setZoom: (zoom: number) => void;
   getNumPages: () => number;
   findNext: (query: string) => Promise<{ page: number } | null>;
+  isReady: () => boolean;
+  whenReady: () => Promise<void>;
+  ensurePageRendered: (pageNumber: number, timeoutMs?: number) => Promise<boolean>;
 }
 
 type FitMode = 'fit-width' | 'fit-page' | 'manual';
@@ -204,8 +207,39 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
     const [containerWidth, setContainerWidth] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
     const textCacheRef = useRef<Map<number, string>>(new Map());
+    const readyRef = useRef(false);
+    const waiters = useRef<Array<() => void>>([]);
 
     const pages = useMemo(() => (pdf ? Array.from({ length: pdf.numPages }, (_, i) => i + 1) : []), [pdf]);
+
+    // Mark PDF as ready when loaded
+    const markReady = () => {
+      if (!readyRef.current) {
+        readyRef.current = true;
+        waiters.current.forEach((w) => w());
+        waiters.current = [];
+      }
+    };
+
+    const whenReady = () =>
+      readyRef.current ? Promise.resolve() : new Promise<void>((res) => waiters.current.push(res));
+    
+    const isReady = () => readyRef.current;
+
+    const ensurePageRendered = async (pageNumber: number, timeoutMs = 5000) => {
+      const start = Date.now();
+      const sels = [
+        `#pdf-page-${pageNumber}`,
+        `[data-page-number="${pageNumber}"]`,
+        `#pageContainer${pageNumber}`,
+      ];
+      while (Date.now() - start < timeoutMs) {
+        await new Promise((r) => setTimeout(r, 120));
+        const el = sels.map((s) => document.querySelector(s)).find(Boolean) as HTMLElement | null;
+        if (el) return true;
+      }
+      return false;
+    };
 
     // Measure container width with ResizeObserver
     useEffect(() => {
@@ -229,9 +263,12 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
       const loadPdf = async () => {
         try {
           setError(null);
+          readyRef.current = false; // Reset ready state
           const loadingTask = pdfjsLib.getDocument(fileUrl);
           const pdfDocument = await loadingTask.promise;
           setPdf(pdfDocument);
+          // Mark as ready after a short delay to allow initial rendering
+          setTimeout(() => markReady(), 500);
         } catch (err) {
           console.error('Error loading PDF:', err);
           setError('Failed to load PDF document');
@@ -292,6 +329,9 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
         
         return null;
       },
+      isReady,
+      whenReady,
+      ensurePageRendered,
     }), [pdf]);
 
     return (

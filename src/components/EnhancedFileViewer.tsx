@@ -103,81 +103,74 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
     };
   }, []);
 
-  // Auto-navigate to target section/page when viewer opens
-  useEffect(() => {
-    if (!open || !material || !pdfViewerRef.current) return;
-    if (!targetPage && !targetChapter && !targetSection) return;
-    
-    let canceled = false;
+  const trySearch = async (term: string) => {
+    const v = pdfViewerRef.current;
+    if (!v || !term) return false;
+    for (let i = 0; i < 3; i++) {
+      const result = await v.findNext(term);
+      if (result) return true;
+      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+    }
+    return false;
+  };
 
-    const attemptNavigation = async () => {
-      const viewer = pdfViewerRef.current;
-      if (!viewer || canceled) return;
+  const jump = async () => {
+    const v = pdfViewerRef.current;
+    if (!v) return;
 
-      // Small delay to ensure PDF is loaded and rendered
-      await new Promise(resolve => setTimeout(resolve, 400));
-      if (canceled) return;
+    // 1) wait until the viewer reports ready
+    await v.whenReady();
 
-      // Priority 1: Jump to specific page number
-      if (typeof targetPage === 'number' && Number.isFinite(targetPage) && targetPage > 0) {
-        const numPages = viewer.getNumPages();
-        if (targetPage <= numPages) {
-          viewer.scrollToPage(targetPage);
-          if (!canceled) {
-            toast({
-              title: "Review focus",
-              description: `Jumped to page ${targetPage}.`,
-            });
-          }
+    // 2) page has priority; try a few nearby indices in case of off-by-one
+    if (Number.isFinite(targetPage)) {
+      const candidates = [targetPage!, targetPage! - 1, targetPage! + 1].filter((x) => x > 0);
+      for (const p of candidates) {
+        const rendered = await v.ensurePageRendered(p, 6000);
+        if (rendered) {
+          v.scrollToPage(p);
+          toast({ title: "Review focus", description: `Jumped to page ${p}.` });
+          setViewMode('original');
           return;
         }
       }
-
-      // Priority 2: Search for chapter/section text
-      const searchTerms = [
-        targetSection && `Section ${targetSection}`,
-        targetChapter && `Chapter ${targetChapter}`,
-        targetSection,
-        targetChapter,
-      ].filter(Boolean) as string[];
-
-      for (const term of searchTerms) {
-        if (canceled) return;
-        try {
-          const result = await viewer.findNext(term);
-          if (result && !canceled) {
-            toast({
-              title: "Review focus",
-              description: `Navigated to "${term}".`,
-            });
-            // Switch to original tab to show the navigation
-            setViewMode('original');
-            return;
-          }
-        } catch (error) {
-          console.warn(`Failed to search for "${term}":`, error);
-        }
-      }
-
-      // Nothing found
-      if (!canceled) {
-        toast({
-          variant: "destructive",
-          title: "Couldn't find that section",
-          description: "Use the search box to locate it manually or check the page number.",
-        });
-      }
-    };
-
-    // Only attempt navigation for PDF files
-    if (material.file_type === 'application/pdf') {
-      attemptNavigation();
     }
 
-    return () => {
-      canceled = true;
-    };
-  }, [open, material, targetPage, targetChapter, targetSection, toast]);
+    // 3) fallback to search by section/chapter text
+    const terms = [
+      targetSection && `Section ${targetSection}`,
+      targetChapter && `Chapter ${targetChapter}`,
+      targetSection,
+      targetChapter,
+    ].filter(Boolean) as string[];
+
+    for (const term of terms) {
+      if (await trySearch(term)) {
+        toast({ title: "Review focus", description: `Navigated to "${term}".` });
+        setViewMode('original');
+        return;
+      }
+    }
+
+    // 4) final notice
+    toast({
+      variant: "destructive",
+      title: "Couldn't find that spot automatically",
+      description: "Use the search box or the button below to try again.",
+    });
+  };
+
+  // Auto-navigate to target section/page when viewer opens
+  useEffect(() => {
+    if (!open || !material) return;
+    if (!targetPage && !targetChapter && !targetSection) return;
+    
+    // Only attempt navigation for PDF files
+    if (material.file_type === 'application/pdf') {
+      // Small initial delay gives the viewer time to mount before whenReady()
+      const t = setTimeout(() => { void jump(); }, 350);
+      return () => clearTimeout(t);
+    }
+  }, [open, material, targetPage, targetChapter, targetSection]);
 
   const enterFullscreen = async () => {
     const el = fsRef.current;
@@ -485,6 +478,21 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
     if (material.file_type === 'application/pdf') {
       return (
         <div className="space-y-4">
+          {/* Review Focus Banner */}
+          {(targetPage || targetChapter || targetSection) && (
+            <div className="mb-2 flex items-center justify-between rounded-lg border p-2 text-sm bg-accent/10 border-accent/20">
+              <div>
+                <strong>Review Focus:</strong>{" "}
+                {targetPage ? `Page ${targetPage}` : null}
+                {targetChapter ? ` | Chapter ${targetChapter}` : null}
+                {targetSection ? ` | Section ${targetSection}` : null}
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => void jump()}>
+                Jump to focus
+              </Button>
+            </div>
+          )}
+
           {/* PDF Toolbar */}
           <div className="flex flex-wrap items-center gap-3 p-3 border border-border rounded-lg bg-muted/30">
             <div className="flex items-center gap-2 mr-auto">
