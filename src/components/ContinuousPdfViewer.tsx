@@ -31,6 +31,7 @@ interface ContinuousPdfViewerRef {
   ensurePageRendered: (pageNumber: number, timeoutMs?: number) => Promise<boolean>;
   setSearchHighlights: (hs: PageHighlight[]) => void;
   clearHighlights: (kind?: "search" | "answer" | "user") => void;
+  scrollToRect: (pageNumber: number, rect: NormalizedRect, headerOffset?: number) => void;
 }
 
 interface PageState {
@@ -223,9 +224,10 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
           for (let p = 1; p <= pdf.numPages; p++) {
             if (cancelled) break;
             await renderPageWithTextLayer(pdf, p);
+            if (p === 1) markReady(); // Mark ready after first page
           }
 
-          markReady();
+          markReady(); // Also mark ready when all pages are done
         } catch (err) {
           if (!cancelled) {
             setError(`Failed to load PDF: ${err instanceof Error ? err.message : String(err)}`);
@@ -422,7 +424,7 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
             { page: p, kind: "search", rects: matches, color: "rgba(80,180,255,0.35)", text: query },
           ];
           refreshPageHighlights(p);
-          scrollToPage(p);
+          scrollToRect(p, matches[0], 0);
           return true;
         }
       }
@@ -432,6 +434,16 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
     const scrollToPage = (pageNumber: number) => {
       const el = document.getElementById(`pdf-page-${pageNumber}`);
       el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    const scrollToRect = (pageNumber: number, rect: NormalizedRect, headerOffset = 0) => {
+      const host = pagesRef.current.get(pageNumber) as any;
+      const root = host?.root as HTMLDivElement | undefined;
+      if (!root) return;
+      const { top: rootTop } = root.getBoundingClientRect();
+      const pageTop = window.scrollY + rootTop;
+      const y = pageTop + rect.y * root.clientHeight - headerOffset;
+      window.scrollTo({ top: y, behavior: "smooth" });
     };
 
     const ensurePageRendered = async (pageNumber: number, timeoutMs = 5000): Promise<boolean> => {
@@ -475,6 +487,7 @@ const ContinuousPdfViewer = forwardRef<ContinuousPdfViewerRef, ContinuousPdfView
         if (!kind || kind === "search") searchHighlightsRef.current = [];
         redrawAllHighlights();
       },
+      scrollToRect,
     }));
 
     return (

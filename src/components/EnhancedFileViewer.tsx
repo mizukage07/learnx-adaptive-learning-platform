@@ -116,6 +116,8 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
     return false;
   };
 
+  const STICKY_HEADER_OFFSET = 72; // Adjust to your app's header height
+
   const jump = async () => {
     const v = pdfViewerRef.current;
     if (!v) return;
@@ -125,39 +127,45 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
 
     // 2) page has priority; try a few nearby indices in case of off-by-one
     if (Number.isFinite(targetPage)) {
-      const candidates = [targetPage!, targetPage! - 1, targetPage! + 1].filter((x) => x > 0);
-      for (const p of candidates) {
-        const rendered = await v.ensurePageRendered(p, 6000);
-        if (rendered) {
-          v.scrollToPage(p);
-          toast({ title: "Review focus", description: `Jumped to page ${p}.` });
+      for (let i = 0; i < 5; i++) {
+        const ok = await v.ensurePageRendered(targetPage!, 1500);
+        if (ok) {
+          v.scrollToPage(targetPage!);
+          toast({ title: "Review focus", description: `Jumped to page ${targetPage}.` });
           setViewMode('original');
           return;
         }
+        await new Promise(r => setTimeout(r, 200));
       }
     }
 
-    // 3) fallback to search by section/chapter text
+    // 3) Prefer answer text (most precise), then section, then chapter
     const terms = [
-      targetSection && `Section ${targetSection}`,
-      targetChapter && `Chapter ${targetChapter}`,
-      targetSection,
-      targetChapter,
-    ].filter(Boolean) as string[];
+      (answerText ?? "").trim(),
+      targetSection ? `Section ${targetSection}` : "",
+      targetChapter ? `Chapter ${targetChapter}` : "",
+      targetSection ?? "",
+      targetChapter ?? "",
+    ].filter(Boolean);
 
     for (const term of terms) {
-      if (await trySearch(term)) {
-        toast({ title: "Review focus", description: `Navigated to "${term}".` });
-        setViewMode('original');
-        return;
+      for (let i = 0; i < 4; i++) {
+        const found = await v.findNext(term);
+        if (found) {
+          // Add offset for sticky header
+          window.scrollBy({ top: -STICKY_HEADER_OFFSET, behavior: "smooth" });
+          toast({ title: "Review focus", description: `Found "${term}".` });
+          setViewMode('original');
+          return;
+        }
+        await new Promise(r => setTimeout(r, 250 * (i + 1)));
       }
     }
 
-    // 4) final notice
     toast({
       variant: "destructive",
-      title: "Couldn't find that spot automatically",
-      description: "Use the search box or the button below to try again.",
+      title: "Couldn't jump to that spot",
+      description: "Try clicking 'Jump to focus' again after the PDF finishes rendering.",
     });
   };
 
@@ -171,6 +179,8 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
     if (!ok) {
       toast({ variant: "destructive", title: "Not found in PDF", description: "Try a shorter phrase." });
     } else {
+      // Add offset for sticky header
+      window.scrollBy({ top: -STICKY_HEADER_OFFSET, behavior: "smooth" });
       toast({ title: "Answer highlighted", description: "Scroll jumped to the first match." });
     }
   };
