@@ -130,6 +130,9 @@ export default function Material() {
         material={material}
         open={true}
         onClose={() => navigate("/library")}
+        targetPage={page ? parseInt(page, 10) : undefined}
+        targetChapter={chapter || undefined}
+        targetSection={section || undefined}
       />
     </div>
   );

@@ -50,11 +50,14 @@ interface EnhancedFileViewerProps {
   material: Material | null;
   open: boolean;
   onClose: () => void;
+  targetPage?: number;
+  targetChapter?: string;
+  targetSection?: string;
 }
 
 type ViewMode = 'original' | 'text' | 'summary' | 'study';
 
-const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps) => {
+const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter, targetSection }: EnhancedFileViewerProps) => {
   const { toast } = useToast();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,6 +102,82 @@ const EnhancedFileViewer = ({ material, open, onClose }: EnhancedFileViewerProps
       document.removeEventListener('webkitfullscreenchange', onChange);
     };
   }, []);
+
+  // Auto-navigate to target section/page when viewer opens
+  useEffect(() => {
+    if (!open || !material || !pdfViewerRef.current) return;
+    if (!targetPage && !targetChapter && !targetSection) return;
+    
+    let canceled = false;
+
+    const attemptNavigation = async () => {
+      const viewer = pdfViewerRef.current;
+      if (!viewer || canceled) return;
+
+      // Small delay to ensure PDF is loaded and rendered
+      await new Promise(resolve => setTimeout(resolve, 400));
+      if (canceled) return;
+
+      // Priority 1: Jump to specific page number
+      if (typeof targetPage === 'number' && Number.isFinite(targetPage) && targetPage > 0) {
+        const numPages = viewer.getNumPages();
+        if (targetPage <= numPages) {
+          viewer.scrollToPage(targetPage);
+          if (!canceled) {
+            toast({
+              title: "Review focus",
+              description: `Jumped to page ${targetPage}.`,
+            });
+          }
+          return;
+        }
+      }
+
+      // Priority 2: Search for chapter/section text
+      const searchTerms = [
+        targetSection && `Section ${targetSection}`,
+        targetChapter && `Chapter ${targetChapter}`,
+        targetSection,
+        targetChapter,
+      ].filter(Boolean) as string[];
+
+      for (const term of searchTerms) {
+        if (canceled) return;
+        try {
+          const result = await viewer.findNext(term);
+          if (result && !canceled) {
+            toast({
+              title: "Review focus",
+              description: `Navigated to "${term}".`,
+            });
+            // Switch to original tab to show the navigation
+            setViewMode('original');
+            return;
+          }
+        } catch (error) {
+          console.warn(`Failed to search for "${term}":`, error);
+        }
+      }
+
+      // Nothing found
+      if (!canceled) {
+        toast({
+          variant: "destructive",
+          title: "Couldn't find that section",
+          description: "Use the search box to locate it manually or check the page number.",
+        });
+      }
+    };
+
+    // Only attempt navigation for PDF files
+    if (material.file_type === 'application/pdf') {
+      attemptNavigation();
+    }
+
+    return () => {
+      canceled = true;
+    };
+  }, [open, material, targetPage, targetChapter, targetSection, toast]);
 
   const enterFullscreen = async () => {
     const el = fsRef.current;
