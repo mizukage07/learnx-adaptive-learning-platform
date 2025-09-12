@@ -61,6 +61,7 @@ export type Database = {
           material_id: string | null
           question: string | null
           subject: string | null
+          user_id: string | null
         }
         Insert: {
           answer?: string | null
@@ -70,6 +71,7 @@ export type Database = {
           material_id?: string | null
           question?: string | null
           subject?: string | null
+          user_id?: string | null
         }
         Update: {
           answer?: string | null
@@ -79,6 +81,7 @@ export type Database = {
           material_id?: string | null
           question?: string | null
           subject?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -276,7 +279,22 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      user_flashcards_unified: {
+        Row: {
+          answer_text: string | null
+          course: string | null
+          created_at: string | null
+          difficulty: string | null
+          id: string | null
+          material_id: string | null
+          material_title: string | null
+          question_text: string | null
+          source: string | null
+          subject: string | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       update_mastery: {
