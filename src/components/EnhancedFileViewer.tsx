@@ -53,11 +53,12 @@ interface EnhancedFileViewerProps {
   targetPage?: number;
   targetChapter?: string;
   targetSection?: string;
+  answerText?: string;
 }
 
 type ViewMode = 'original' | 'text' | 'summary' | 'study';
 
-const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter, targetSection }: EnhancedFileViewerProps) => {
+const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter, targetSection, answerText }: EnhancedFileViewerProps) => {
   const { toast } = useToast();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -71,6 +72,7 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
   const [foundPage, setFoundPage] = useState<number | null>(null);
   const [pageInput, setPageInput] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [extHighlights, setExtHighlights] = useState<any[]>([]);
   const audioRef = useRef<HTMLAudioElement>(null);
   const pdfViewerRef = useRef<ContinuousPdfViewerRef>(null);
   const fsRef = useRef<HTMLDivElement>(null);
@@ -158,6 +160,66 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
       description: "Use the search box or the button below to try again.",
     });
   };
+
+  // "Highlight Answer" functionality
+  const highlightAnswer = async () => {
+    const v = pdfViewerRef.current;
+    if (!v || !answerText) return;
+    await v.whenReady();
+    v.clearHighlights("search");
+    const ok = await v.findNext(answerText);
+    if (!ok) {
+      toast({ variant: "destructive", title: "Not found in PDF", description: "Try a shorter phrase." });
+    } else {
+      toast({ title: "Answer highlighted", description: "Scroll jumped to the first match." });
+    }
+  };
+
+  // Handle user-created highlights
+  const onCreateHighlight = async (h: any) => {
+    setExtHighlights((cur) => [...cur, h]);
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user?.id) return;
+      
+      const { error } = await supabase.from("material_highlights").insert({
+        user_id: user.user.id,
+        material_id: material!.id,
+        page: h.page,
+        kind: h.kind,
+        color: h.color,
+        rects: h.rects,
+        text: h.text ?? null,
+      } as any);
+      if (error) throw error;
+      toast({ title: "Saved highlight" });
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Save failed", description: e?.message || String(e) });
+    }
+  };
+
+  // Load saved highlights for this material
+  useEffect(() => {
+    const loadHighlights = async () => {
+      if (!material?.id) return;
+      const { data } = await supabase
+        .from("material_highlights")
+        .select("page, kind, color, rects, text")
+        .eq("material_id", material.id)
+        .order("created_at", { ascending: true });
+      const parsed = (data || []) as any[];
+      setExtHighlights(
+        parsed.map((r) => ({
+          page: r.page,
+          kind: r.kind,
+          color: r.color || undefined,
+          rects: r.rects,
+          text: r.text || undefined,
+        })),
+      );
+    };
+    loadHighlights();
+  }, [material?.id]);
 
   // Auto-navigate to target section/page when viewer opens
   useEffect(() => {
@@ -393,7 +455,7 @@ const EnhancedFileViewer = ({ material, open, onClose, targetPage, targetChapter
   const handleFindNext = async () => {
     if (!searchQuery.trim()) return;
     const result = await pdfViewerRef.current?.findNext(searchQuery.trim());
-    setFoundPage(result?.page ?? null);
+    setFoundPage(result ? 1 : null); // Simplified - just indicate if found
   };
 
   const handleGoToPage = () => {

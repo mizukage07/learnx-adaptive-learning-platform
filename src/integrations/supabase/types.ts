@@ -160,6 +160,50 @@ export type Database = {
           },
         ]
       }
+      material_highlights: {
+        Row: {
+          color: string | null
+          created_at: string
+          id: string
+          kind: string
+          material_id: string
+          page: number
+          rects: Json
+          text: string | null
+          user_id: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          material_id: string
+          page: number
+          rects: Json
+          text?: string | null
+          user_id: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          material_id?: string
+          page?: number
+          rects?: Json
+          text?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_highlights_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       materials: {
         Row: {
           ai_summary: string | null

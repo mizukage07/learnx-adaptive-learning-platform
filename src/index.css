@@ -156,4 +156,11 @@ All colors MUST be HSL.
   .rotate-y-180 {
     transform: rotateY(180deg);
   }
+/* PDF Text Layer Styling */
+.pdf-textLayer span { 
+  color: transparent; 
+  user-select: text; 
+}
+.pdf-textLayer span::selection { 
+  background: rgba(255,226,143,0.6); 
 }
