@@ -9,6 +9,7 @@ import Flashcards from "./pages/Flashcards";
 import UploadMaterial from "./pages/UploadMaterial";
 import Library from "./pages/Library";
 import AdaptiveStudy from "./pages/AdaptiveStudy";
+import Material from "./pages/Material";
 import Login from "./pages/Login";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import NotFound from "./pages/NotFound";
@@ -31,6 +32,11 @@ const App = () => (
           <Route path="/study/:materialId" element={
             <ProtectedRoute>
               <AdaptiveStudy />
+            </ProtectedRoute>
+          } />
+          <Route path="/material/:materialId" element={
+            <ProtectedRoute>
+              <Material />
             </ProtectedRoute>
           } />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
