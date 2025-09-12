@@ -362,11 +362,23 @@ export default function AdaptiveStudy() {
                   </p>
                   
                   {lastGrade.review_recommendation && (
-                    <div className="text-xs text-muted-foreground">
-                      Review: Chapter {lastGrade.review_recommendation.chapter}, 
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs text-muted-foreground hover:text-primary"
+                      onClick={() => {
+                        const searchParams = new URLSearchParams({
+                          chapter: lastGrade.review_recommendation.chapter,
+                          section: lastGrade.review_recommendation.section,
+                          ...(lastGrade.review_recommendation.page && { page: lastGrade.review_recommendation.page })
+                        });
+                        navigate(`/material/${materialId}?${searchParams.toString()}`);
+                      }}
+                    >
+                      📚 Review: Chapter {lastGrade.review_recommendation.chapter}, 
                       Section {lastGrade.review_recommendation.section}
                       {lastGrade.review_recommendation.page && `, Page ${lastGrade.review_recommendation.page}`}
-                    </div>
+                    </Button>
                   )}
                 </div>
               )}
