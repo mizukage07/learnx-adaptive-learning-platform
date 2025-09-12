@@ -23,7 +23,7 @@ Return strict JSON format as specified.
 function withCors(headers = new Headers()) {
   headers.set("Access-Control-Allow-Origin", CORS_ORIGIN);
   headers.set("Access-Control-Allow-Methods", "POST,OPTIONS");
-  headers.set("Access-Control-Allow-Headers", "authorization, content-type, apikey");
+  headers.set("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type");
   return headers;
 }
 
@@ -79,23 +79,31 @@ Return strict JSON:
 }
     `.trim();
 
-    // Call OpenAI using fetch
-    const oai = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: OPENAI_MODEL,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userPrompt }
-        ]
-      })
-    });
+// Call OpenAI using fetch (handle model param differences)
+const isNewModel = /^gpt-5|^gpt-4\.1|^o3|^o4/.test(OPENAI_MODEL);
+const payload: any = {
+  model: OPENAI_MODEL,
+  response_format: { type: "json_object" },
+  messages: [
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: userPrompt }
+  ]
+};
+if (isNewModel) {
+  payload.max_completion_tokens = 300; // Newer models require this and no temperature
+} else {
+  payload.max_tokens = 300;
+  payload.temperature = 0.1;
+}
+
+const oai = await fetch("https://api.openai.com/v1/chat/completions", {
+  method: "POST",
+  headers: {
+    "Authorization": `Bearer ${OPENAI_API_KEY}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify(payload)
+});
 
     if (!oai.ok) {
       const text = await oai.text();

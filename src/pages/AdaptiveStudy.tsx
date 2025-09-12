@@ -208,8 +208,17 @@ export default function AdaptiveStudy() {
       });
     } catch (error) {
       console.error('Failed to grade response:', error);
+      const currentQuestion = questions[currentQuestionIndex];
+      // Graceful fallback: show correct answer so the user can proceed
+      setLastGrade({
+        verdict: "partially_correct",
+        feedback_brief: "Grading service unavailable. Showing the correct answer so you can continue.",
+        correct_answer: currentQuestion?.answer_text,
+        review_recommendation: { chapter: "", section: "", page: null }
+      });
+      setShowResult(true);
       toast({
-        title: "Error",
+        title: "Grading unavailable",
         description: error instanceof Error ? error.message : "Failed to grade response",
         variant: "destructive",
       });
