@@ -8,8 +8,11 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview --host --port 3000",
+    "start": "vite preview --host --port 3000"
   },
+  "engines": { "node": ">=18 <=22" }
+},
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
     "@huggingface/transformers": "^3.7.2",
