@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Link, useLocation } from "react-router-dom";
-import { FileText, Upload, BookOpen, Plus, Home, LogIn } from "lucide-react";
+import { FileText, Upload, BookOpen, Plus, Home, LogIn, TestTube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoginDialog } from "@/components/LoginDialog";
 
@@ -19,6 +19,7 @@ export function Navigation({ className }: NavigationProps) {
     { href: "/flashcards", label: "Flashcards", icon: FileText },
     { href: "/upload", label: "Upload", icon: Upload },
     { href: "/library", label: "Library", icon: BookOpen },
+    { href: "/testing", label: "Testing", icon: TestTube },
   ];
 
   return (
