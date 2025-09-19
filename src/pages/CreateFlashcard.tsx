@@ -93,7 +93,7 @@ const CreateFlashcard = () => {
       const finalCourse = course === "custom" ? customCourse : course;
       
       const { error } = await supabase
-        .from('Cards')
+        .from('cards')
         .insert([
           { 
             question: question.trim(), 

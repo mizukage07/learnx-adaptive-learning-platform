@@ -8,6 +8,7 @@ import { TrendingUp, Target, Calendar, Award, Brain, BookOpen, Zap, Trophy } fro
 import { useToast } from '@/hooks/use-toast';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import * as React from 'react';
 
 interface AnalyticsOverview {
   totalAttempts: number;
@@ -123,17 +124,20 @@ export default function Progress() {
                   subjectPerformanceQuery.isLoading || studyStreakQuery.isLoading || 
                   recentActivityQuery.isLoading;
 
+  // Handle errors with useEffect to avoid infinite renders
   const hasError = overviewQuery.error || dailyProgressQuery.error || 
                    subjectPerformanceQuery.error || studyStreakQuery.error || 
                    recentActivityQuery.error;
 
-  if (hasError) {
-    toast({
-      title: 'Error loading analytics',
-      description: 'Unable to load your progress data',
-      variant: 'destructive'
-    });
-  }
+  React.useEffect(() => {
+    if (hasError) {
+      toast({
+        title: 'Error loading analytics',
+        description: 'Unable to load your progress data',
+        variant: 'destructive'
+      });
+    }
+  }, [hasError, toast]);
 
   const getStreakBadge = (streak: number) => {
     if (streak >= 30) return { icon: <Trophy className="h-4 w-4" />, color: 'bg-yellow-500', text: 'Legendary' };
@@ -214,7 +218,7 @@ export default function Progress() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Study Streak</CardTitle>
-              {studyStreak && getStreakBadge(studyStreak.currentStreak).icon}
+              {studyStreakQuery.data && getStreakBadge(studyStreakQuery.data.currentStreak).icon}
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-study-streak">{studyStreakQuery.data?.currentStreak || 0} days</div>

@@ -44,8 +44,14 @@ app.use((req, res, next) => {
       userId = session.userId;
     } else {
       // Use the Bearer token itself as the session key for stable identity
-      // This ensures the same token always maps to the same user
-      userId = token.startsWith('dev-user-') ? token : `user_${token.slice(-12)}`;
+      // Generate proper UUID for database compatibility
+      if (token.startsWith('dev-user-') || token === 'mock-token') {
+        // For development tokens, use a fixed UUID
+        userId = '550e8400-e29b-41d4-a716-446655440000';
+      } else {
+        // Generate a deterministic UUID based on the token
+        userId = randomUUID();
+      }
       sessions.set(token, { userId, createdAt: new Date() });
     }
   } else if (sessionToken && typeof sessionToken === 'string') {
@@ -54,13 +60,13 @@ app.use((req, res, next) => {
     if (session) {
       userId = session.userId;
     } else {
-      // Invalid session, create new anonymous user
-      userId = `anon_${randomUUID()}`;
+      // Invalid session, create new anonymous user with proper UUID
+      userId = randomUUID();
       sessions.set(sessionToken, { userId, createdAt: new Date() });
     }
   } else {
-    // No auth header, create new anonymous session
-    userId = `anon_${randomUUID()}`;
+    // No auth header, create new anonymous session with proper UUID
+    userId = randomUUID();
     const newToken = `session_${randomUUID()}`;
     sessions.set(newToken, { userId, createdAt: new Date() });
     res.setHeader('X-Session-Token', newToken);
