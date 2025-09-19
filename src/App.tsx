@@ -12,6 +12,7 @@ import Library from "./pages/Library";
 import AdaptiveStudy from "./pages/AdaptiveStudy";
 import Material from "./pages/Material";
 import Login from "./pages/Login";
+import Progress from "./pages/Progress";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import NotFound from "./pages/NotFound";
 import Testing from "./pages/Testing";
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/flashcards" element={<Flashcards />} />
             <Route path="/upload" element={<UploadMaterial />} />
             <Route path="/library" element={<Library />} />
+            <Route path="/progress" element={<Progress />} />
             <Route path="/study/:materialId" element={
               <ProtectedRoute>
                 <AdaptiveStudy />

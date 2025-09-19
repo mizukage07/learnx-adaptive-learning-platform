@@ -5,6 +5,77 @@ import { eq } from 'drizzle-orm';
 
 const router = Router();
 
+// Get all materials for a user
+router.get('/', async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const userMaterials = await db
+      .select()
+      .from(materials)
+      .where(eq(materials.user_id, userId))
+      .orderBy(materials.created_at);
+
+    res.json(userMaterials);
+  } catch (error) {
+    console.error('Error fetching materials:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Get a specific material
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+
+    const material = await db
+      .select()
+      .from(materials)
+      .where(eq(materials.id, id))
+      .limit(1);
+
+    if (!material.length) {
+      return res.status(404).json({ error: 'Material not found' });
+    }
+
+    const materialData = material[0];
+    if (materialData.user_id && materialData.user_id !== userId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    res.json(materialData);
+  } catch (error) {
+    console.error('Error fetching material:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Create new material
+router.post('/', async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const materialData = { ...req.body, user_id: userId };
+    
+    const newMaterial = await db
+      .insert(materials)
+      .values(materialData)
+      .returning();
+
+    res.json(newMaterial[0]);
+  } catch (error) {
+    console.error('Error creating material:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
 // Process material - equivalent to supabase/functions/process-material
 router.post('/process', async (req, res) => {
   try {

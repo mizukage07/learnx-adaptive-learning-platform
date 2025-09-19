@@ -72,7 +72,12 @@ let authCallbacks: ((event: string, session: Session | null) => void)[] = [];
 
 // Helper to make API calls to our Express backend
 const apiCall = async (endpoint: string, options: RequestInit = {}) => {
-  const response = await fetch(`/api${endpoint}`, {
+  // Route API calls to backend server on port 3001
+  const backendUrl = window.location.hostname === 'localhost' 
+    ? 'http://localhost:3001' 
+    : `${window.location.protocol}//${window.location.hostname}:3001`;
+    
+  const response = await fetch(`${backendUrl}/api${endpoint}`, {
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${currentSession?.access_token || ''}`,
@@ -251,7 +256,26 @@ const supabaseStub = {
   functions: {
     invoke: async (name: string, options: { body?: any } = {}) => {
       try {
-        const result = await apiCall(`/functions/${name}`, {
+        let endpoint = '';
+        // Map Supabase function names to backend API endpoints
+        switch (name) {
+          case 'generate-flashcards':
+            endpoint = '/flashcards/generate';
+            break;
+          case 'process-material':
+            endpoint = '/materials/process';
+            break;
+          case 'grade-response':
+            endpoint = '/grading/grade';
+            break;
+          case 'text-to-speech':
+            endpoint = '/speech/text-to-speech';
+            break;
+          default:
+            throw new Error(`Unknown function: ${name}`);
+        }
+        
+        const result = await apiCall(endpoint, {
           method: 'POST',
           body: JSON.stringify(options.body || {})
         });

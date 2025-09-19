@@ -1,9 +1,75 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { materialChunks, questions } from '../../shared/schema.js';
-import { eq } from 'drizzle-orm';
+import { materialChunks, questions, cards } from '../../shared/schema.js';
+import { eq, sql } from 'drizzle-orm';
 
 const router = Router();
+
+// Get all flashcards for a user
+router.get('/', async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    // Get both manual cards and AI-generated questions
+    const manualCards = await db
+      .select({
+        id: cards.id,
+        question: cards.question,
+        answer: cards.answer,
+        subject: cards.subject,
+        course: cards.course,
+        created_at: cards.created_at,
+        source: sql`'manual'`.as('source')
+      })
+      .from(cards)
+      .where(eq(cards.user_id, userId))
+      .orderBy(cards.created_at);
+
+    const aiQuestions = await db
+      .select({
+        id: questions.id,
+        question: questions.question_text,
+        answer: questions.answer_text,
+        difficulty: questions.difficulty,
+        material_id: questions.material_id,
+        created_at: questions.created_at,
+        source: sql`'ai'`.as('source')
+      })
+      .from(questions)
+      .where(eq(questions.user_id, userId))
+      .orderBy(questions.created_at);
+
+    res.json({ manual: manualCards, ai: aiQuestions });
+  } catch (error) {
+    console.error('Error fetching flashcards:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Create new manual flashcard
+router.post('/', async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const cardData = { ...req.body, user_id: userId };
+    
+    const newCard = await db
+      .insert(cards)
+      .values(cardData)
+      .returning();
+
+    res.json(newCard[0]);
+  } catch (error) {
+    console.error('Error creating flashcard:', error);
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
 
 // Generate flashcards - equivalent to supabase/functions/generate-flashcards
 router.post('/generate', async (req, res) => {

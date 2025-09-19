@@ -6,6 +6,7 @@ import { materialRoutes } from './routes/materials.js';
 import { flashcardRoutes } from './routes/flashcards.js';
 import { speechRoutes } from './routes/speech.js';
 import { gradingRoutes } from './routes/grading.js';
+import { analyticsRoutes } from './routes/analytics.js';
 
 // Extend Express Request interface
 declare global {
@@ -36,18 +37,16 @@ app.use((req, res, next) => {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     // Extract token from Bearer authorization
     const token = authHeader.substring(7);
-    const session = sessions.get(token);
+    let session = sessions.get(token);
     
     if (session) {
       // Valid session token
       userId = session.userId;
     } else {
-      // Invalid token, treat as new anonymous user
-      userId = `anon_${randomUUID()}`;
-      const newToken = `session_${randomUUID()}`;
-      sessions.set(newToken, { userId, createdAt: new Date() });
-      // Set the session token in response header for client to use
-      res.setHeader('X-Session-Token', newToken);
+      // Use the Bearer token itself as the session key for stable identity
+      // This ensures the same token always maps to the same user
+      userId = token.startsWith('dev-user-') ? token : `user_${token.slice(-12)}`;
+      sessions.set(token, { userId, createdAt: new Date() });
     }
   } else if (sessionToken && typeof sessionToken === 'string') {
     // Check existing session
@@ -81,6 +80,7 @@ app.use('/api/materials', materialRoutes);
 app.use('/api/flashcards', flashcardRoutes);
 app.use('/api/speech', speechRoutes);
 app.use('/api/grading', gradingRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
