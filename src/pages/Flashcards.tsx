@@ -75,7 +75,7 @@ export default function FlashcardsPage() {
       try {
         // MANUAL
         const { data: manualRows, error: mErr } = await supabase
-          .from("Cards")
+          .from("cards")
           .select("id, question, answer, subject, course, created_at")
           .order("created_at", { ascending: false });
         if (mErr) throw mErr;
