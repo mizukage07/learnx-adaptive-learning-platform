@@ -69,22 +69,34 @@ export default function FlashcardsPage() {
     { icon: Library, label: "Library", href: "/library" },
   ];
 
-  // Fetch both sources
+  // Fetch both sources from backend API
   useEffect(() => {
     (async () => {
       setLoading(true);
       try {
-        // MANUAL
-        const { data: flashcardData, error: mErr } = await supabase
-          .from("flashcards")
-          .select("id, question, answer, subject, course, created_at")
-          .order("created_at", { ascending: false });
-        if (mErr) throw mErr;
-        setManual(flashcardData?.manual ?? []);
+        // Route API calls to backend server on port 3001
+        const backendUrl = window.location.hostname === 'localhost' 
+          ? 'http://localhost:3001' 
+          : `${window.location.protocol}//${window.location.hostname}:3001`;
+          
+        const response = await fetch(`${backendUrl}/api/flashcards`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
+          }
+        });
 
-        // AI questions come from the same flashcards endpoint
-        setAi(flashcardData?.ai ?? []);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch flashcards: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        
+        // Backend returns { manual: [], ai: [] }
+        setManual(data.manual ?? []);
+        setAi(data.ai ?? []);
       } catch (e: any) {
+        console.error('Error fetching flashcards:', e);
         toast({
           title: "Couldn't load flashcards",
           description: e?.message || String(e),

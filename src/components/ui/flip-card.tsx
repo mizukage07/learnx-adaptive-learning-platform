@@ -84,6 +84,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                   onChange={(e) => setUserAnswer(e.target.value)}
                   placeholder="Type your answer here..."
                   className="w-full"
+                  data-testid="input-answer"
                   required
                 />
               </div>
@@ -91,6 +92,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
               <Button 
                 type="submit" 
                 className="w-full bg-primary hover:bg-primary/90"
+                data-testid="button-submit-answer"
               >
                 Submit Answer
               </Button>

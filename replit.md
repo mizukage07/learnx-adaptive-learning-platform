@@ -77,3 +77,32 @@ Preferred communication style: Simple, everyday language.
 - **Replit**: Development environment and potential hosting platform
 - **Environment Variables**: Secure configuration management for API keys and database URLs
 - **CORS**: Cross-origin resource sharing configuration for API access
+
+## Development Branch Strategy
+
+### Repository Information
+- **Main Repository**: https://github.com/mizukage07/learnx-adaptive-learning-platform
+- **Development Branch**: replit-dev (active development in Replit)
+- **Production Branch**: main (stable releases)
+
+### Workflow
+1. All active development happens in `replit-dev` branch
+2. Features tested and refined in Replit environment
+3. Stable features merged to `main` for production deployment
+4. Continuous integration via Replit's Git pane
+
+## Recent Changes
+
+### Latest Updates (September 19, 2025)
+- **Flashcard UX Complete Overhaul**: Replaced static display with interactive FlipCard components
+  - Flashcards now show only question first, require user input, then flip to reveal answer
+  - Proper learning tool behavior instead of static reference cards
+- **GitHub Repository Integration**: Set up repository and branch strategy
+  - Established replit-dev branch for active development
+  - Created comprehensive setup documentation
+
+### Previous Fixes
+- Fixed critical authentication and session management issues in Progress Dashboard using React Query and proper API integration
+- Resolved database UUID compatibility issues by implementing proper UUID generation for user sessions
+- Fixed flashcard creation/saving functionality by correcting table name mismatches and database schema issues
+- Corrected API routing between frontend Supabase client and backend Express routes for flashcard operations
