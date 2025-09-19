@@ -12,7 +12,7 @@ const backend = spawn('npx', ['tsx', 'server/index.ts'], {
 // Wait a moment for backend to start
 setTimeout(() => {
   // Start the frontend server with correct port configuration and allow all hosts
-  const frontend = spawn('npx', ['vite', '--port', '5000', '--host', '0.0.0.0', '--allowed-hosts', 'all'], {
+    const frontend = spawn('npx', ['vite', '--port', '5000', '--host', '0.0.0.0'], {
     stdio: 'inherit',
     env: { ...process.env }
   });

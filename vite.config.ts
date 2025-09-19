@@ -15,11 +15,11 @@ export default defineConfig(({ mode }) => ({
     port: 8080,          // keep your port if you like
     // ✅ Add this: paste the EXACT host from the error message
     // e.g. "0869f175-d9a2-43d9-9fe4-5a7c...-riker.replit.dev"
-    allowedHosts: [
-      "0869f175-d9a2-43d9-9fe4-5a7c...-riker.replit.dev"
-    ],
+    //allowedHosts: [
+    //  "0869f175-d9a2-43d9-9fe4-5a7c...-riker.replit.dev"
+    // ],
     // (Alternative for dev only) allow everything:
-    // allowedHosts: true,
+    allowedHosts: true,
 
     // Replit sometimes needs explicit secure HMR:
     // hmr: { protocol: "wss", clientPort: 443 }
@@ -27,8 +27,6 @@ export default defineConfig(({ mode }) => ({
 
   // If you ever use `vite preview`, allow the host there too
   preview: {
-    allowedHosts: [
-      "0869f175-d9a2-43d9-9fe4-5a7c...-riker.replit.dev"
-    ],
-  },
+    allowedHosts: true,
+      },
 }));
