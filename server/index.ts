@@ -24,19 +24,50 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Simple session management middleware
+// Simple session management middleware with basic security
+const sessions = new Map<string, { userId: string, createdAt: Date }>();
+
 app.use((req, res, next) => {
-  const sessionId = req.headers['x-session-id'] || req.headers['authorization'];
+  const authHeader = req.headers['authorization'];
+  const sessionToken = req.headers['x-session-id'];
   
-  if (!sessionId) {
-    // Generate a new session ID for anonymous users
-    req.userId = `anon_${randomUUID()}`;
+  let userId: string;
+  
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    // Extract token from Bearer authorization
+    const token = authHeader.substring(7);
+    const session = sessions.get(token);
+    
+    if (session) {
+      // Valid session token
+      userId = session.userId;
+    } else {
+      // Invalid token, treat as new anonymous user
+      userId = `anon_${randomUUID()}`;
+      const newToken = `session_${randomUUID()}`;
+      sessions.set(newToken, { userId, createdAt: new Date() });
+      // Set the session token in response header for client to use
+      res.setHeader('X-Session-Token', newToken);
+    }
+  } else if (sessionToken && typeof sessionToken === 'string') {
+    // Check existing session
+    const session = sessions.get(sessionToken);
+    if (session) {
+      userId = session.userId;
+    } else {
+      // Invalid session, create new anonymous user
+      userId = `anon_${randomUUID()}`;
+      sessions.set(sessionToken, { userId, createdAt: new Date() });
+    }
   } else {
-    // For now, treat session ID as user ID (simplified auth)
-    const sessionIdStr = Array.isArray(sessionId) ? sessionId[0] : sessionId;
-    req.userId = sessionIdStr.replace('Bearer ', '');
+    // No auth header, create new anonymous session
+    userId = `anon_${randomUUID()}`;
+    const newToken = `session_${randomUUID()}`;
+    sessions.set(newToken, { userId, createdAt: new Date() });
+    res.setHeader('X-Session-Token', newToken);
   }
   
+  req.userId = userId;
   next();
 });
 
