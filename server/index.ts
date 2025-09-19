@@ -32,25 +32,31 @@ app.use((req, res, next) => {
   const authHeader = req.headers['authorization'];
   const sessionToken = req.headers['x-session-id'];
   
+  console.log('[Auth Middleware]', req.method, req.path, 'authHeader:', authHeader, 'sessionToken:', sessionToken);
+  
   let userId: string;
   
   if (authHeader && authHeader.startsWith('Bearer ')) {
     // Extract token from Bearer authorization
     const token = authHeader.substring(7);
+    console.log('[Auth Middleware] Bearer token:', token.substring(0, 20) + '...');
     let session = sessions.get(token);
     
     if (session) {
       // Valid session token
       userId = session.userId;
+      console.log('[Auth Middleware] Found existing session for user:', userId);
     } else {
       // Use the Bearer token itself as the session key for stable identity
       // Generate proper UUID for database compatibility
       if (token.startsWith('dev-user-') || token === 'mock-token') {
         // For development tokens, use a fixed UUID
         userId = '550e8400-e29b-41d4-a716-446655440000';
+        console.log('[Auth Middleware] Using dev user ID:', userId);
       } else {
         // Generate a deterministic UUID based on the token
         userId = randomUUID();
+        console.log('[Auth Middleware] Generated new user ID:', userId);
       }
       sessions.set(token, { userId, createdAt: new Date() });
     }

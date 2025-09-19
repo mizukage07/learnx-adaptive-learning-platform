@@ -53,17 +53,22 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const userId = req.userId;
+    console.log('[POST /api/flashcards] userId:', userId, 'body:', req.body);
+    
     if (!userId) {
+      console.log('[POST /api/flashcards] No userId - returning 401');
       return res.status(401).json({ error: 'Authentication required' });
     }
 
     const cardData = { ...req.body, user_id: userId };
+    console.log('[POST /api/flashcards] cardData:', cardData);
     
     const newCard = await db
       .insert(cards)
       .values(cardData)
       .returning();
 
+    console.log('[POST /api/flashcards] Created card:', newCard[0]);
     res.json(newCard[0]);
   } catch (error) {
     console.error('Error creating flashcard:', error);

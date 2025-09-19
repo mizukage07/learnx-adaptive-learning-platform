@@ -110,7 +110,12 @@ const CreateFlashcard = () => {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        let errorData;
+        try {
+          errorData = await response.json();
+        } catch (e) {
+          errorData = { error: `Server error: ${response.status} ${response.statusText}` };
+        }
         console.error('Error saving flashcard:', errorData);
         toast({
           title: "Error",
@@ -119,6 +124,9 @@ const CreateFlashcard = () => {
         });
         return;
       }
+
+      // Get the response data
+      const responseData = await response.json();
 
       toast({
         title: "Success",
