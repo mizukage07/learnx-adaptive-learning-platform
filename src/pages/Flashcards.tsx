@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { BookOpen, Upload, Library, Plus, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FlipCard } from "@/components/ui/flip-card";
 
 type ManualCardRow = {
   id: number;
@@ -308,79 +309,43 @@ export default function FlashcardsPage() {
               </div>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((fc) => (
-                <Card key={fc.id} className="shadow-sm bg-card border-border">
-                  <CardHeader className="space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant={fc.source === "ai" ? "default" : "secondary"}>
-                        {fc.source === "ai" ? "AI Generated" : "Manual"}
-                      </Badge>
-                      {fc.source === "ai" && fc.difficulty && (
-                        <Badge variant="outline" className="capitalize">
-                          {fc.difficulty}
-                        </Badge>
-                      )}
-                      {fc.subject && <Badge variant="outline">{fc.subject}</Badge>}
-                      {fc.course && <Badge variant="outline">{fc.course}</Badge>}
-                    </div>
-
-                    <CardTitle className="text-base">
-                      {fc.source === "ai" && fc.materialTitle ? (
-                        <div className="flex items-center gap-1 text-muted-foreground">
-                          <BookOpen className="h-3 w-3" />
-                          <span className="text-sm">From: {fc.materialTitle}</span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">Flashcard</span>
-                      )}
-                    </CardTitle>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3">
-                    <div>
-                      <div className="text-xs font-medium uppercase text-muted-foreground mb-1">
-                        Question
-                      </div>
-                      <div className="text-sm line-clamp-3">{fc.question}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs font-medium uppercase text-muted-foreground mb-1">
-                        Answer
-                      </div>
-                      <div className="text-sm line-clamp-3">{fc.answer}</div>
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-2">
-                      {fc.source === "ai" && fc.materialId ? (
-                        <>
-                          <Button
-                            size="sm"
-                            onClick={() => navigate(`/study/${fc.materialId}`)}
-                            className="bg-brand-purple hover:bg-brand-purple/90 text-white text-xs"
-                          >
-                            Study Material
-                          </Button>
-                          <Link
-                            to={`/material/${fc.materialId}`}
-                            className="text-xs text-brand-purple underline-offset-2 hover:underline"
-                          >
-                            View Document
-                          </Link>
-                        </>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate(`/create-flashcard?edit=${fc.id.replace('manual-', '')}`)}
-                          className="text-xs"
-                        >
-                          Edit
-                        </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+                <div key={fc.id} className="h-96">
+                  <FlipCard
+                    question={fc.question}
+                    answer={fc.answer}
+                    subject={fc.subject}
+                    course={fc.course}
+                    difficulty={fc.difficulty || "Medium"}
+                    flashcardId={fc.id}
+                    onSubmitAnswer={(userAnswer: string) => {
+                      // For now, just console log the answer
+                      console.log(`User answered: ${userAnswer} | Correct: ${fc.answer}`);
+                    }}
+                    onNextCard={() => {
+                      // Placeholder for future study session navigation
+                      console.log("Next card requested");
+                    }}
+                    onEdit={(id: string) => {
+                      if (fc.source === "manual") {
+                        navigate(`/create-flashcard?edit=${id.replace('manual-', '')}`);
+                      }
+                    }}
+                    onDelete={(id: string) => {
+                      // Placeholder for delete functionality
+                      console.log(`Delete requested for card: ${id}`);
+                      toast({
+                        title: "Delete functionality",
+                        description: "Delete feature coming soon!",
+                      });
+                    }}
+                    onDifficultyChange={(id: string, difficulty: string) => {
+                      // Placeholder for difficulty change
+                      console.log(`Difficulty change for ${id}: ${difficulty}`);
+                    }}
+                  />
+                </div>
               ))}
             </div>
           )}
