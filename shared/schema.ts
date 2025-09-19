@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, text, timestamp, jsonb, integer, boolean, varchar, pgEnum } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, jsonb, integer, boolean, varchar, pgEnum, serial } from 'drizzle-orm/pg-core';
 
 // Enums
 export const difficultyLevel = pgEnum('difficulty_level', ['1', '2', '3', '4', '5']);
@@ -79,13 +79,13 @@ export const attempts = pgTable('attempts', {
   created_at: timestamp('created_at').defaultNow(),
 });
 
-// Cards table (legacy flashcards)
+// Cards table (manual flashcards) 
 export const cards = pgTable('cards', {
-  id: integer('id').primaryKey(),
-  user_id: uuid('user_id').references(() => users.id),
+  id: serial('id').primaryKey(),
+  user_id: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   material_id: uuid('material_id').references(() => materials.id),
-  question: text('question'),
-  answer: text('answer'),
+  question: text('question').notNull(),
+  answer: text('answer').notNull(),
   subject: text('subject'),
   course: text('course'),
   created_at: timestamp('created_at').defaultNow(),
