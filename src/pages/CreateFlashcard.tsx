@@ -100,7 +100,12 @@ const CreateFlashcard = () => {
         material_id: materialId === "none" ? null : materialId || null
       };
 
-      const response = await fetch('/api/flashcards', {
+      // Route API calls to backend server on port 3001
+      const backendUrl = window.location.hostname === 'localhost' 
+        ? 'http://localhost:3001' 
+        : `${window.location.protocol}//${window.location.hostname}:3001`;
+        
+      const response = await fetch(`${backendUrl}/api/flashcards`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
