@@ -92,23 +92,29 @@ const CreateFlashcard = () => {
     try {
       const finalCourse = course === "custom" ? customCourse : course;
       
-      const { error } = await supabase
-        .from('cards')
-        .insert([
-          { 
-            question: question.trim(), 
-            answer: answer.trim(), 
-            subject: subject.charAt(0).toUpperCase() + subject.slice(1) || "Other", 
-            course: finalCourse || "General",
-            material_id: materialId === "none" ? null : materialId || null
-          }
-        ]);
+      const cardData = { 
+        question: question.trim(), 
+        answer: answer.trim(), 
+        subject: subject.charAt(0).toUpperCase() + subject.slice(1) || "Other", 
+        course: finalCourse || "General",
+        material_id: materialId === "none" ? null : materialId || null
+      };
 
-      if (error) {
-        console.error('Error saving flashcard:', error);
+      const response = await fetch('/api/flashcards', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}`
+        },
+        body: JSON.stringify(cardData)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Error saving flashcard:', errorData);
         toast({
           title: "Error",
-          description: "Failed to save flashcard. Please try again.",
+          description: errorData.error || "Failed to save flashcard. Please try again.",
           variant: "destructive",
         });
         return;
