@@ -9,12 +9,17 @@ const router = Router();
 router.post('/process', async (req, res) => {
   try {
     const { materialId, extractedText: clientExtractedText } = req.body;
+    const userId = req.userId;
 
     if (!materialId) {
       return res.status(400).json({ error: 'Material ID is required' });
     }
 
-    // Get material details
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    // Get material details and verify ownership
     const material = await db
       .select()
       .from(materials)
@@ -26,6 +31,11 @@ router.post('/process', async (req, res) => {
     }
 
     const materialData = material[0];
+
+    // Verify the user owns this material (or it's anonymous and belongs to current session)
+    if (materialData.user_id && materialData.user_id !== userId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
 
     // Use client-provided text or existing extracted text
     let extractedText = clientExtractedText || materialData.extracted_text || '';
@@ -39,7 +49,7 @@ router.post('/process', async (req, res) => {
     const aiSummary = await generateAISummary(extractedText);
     const keyConcepts = await extractKeyConcepts(extractedText);
 
-    // Update material with extracted content
+    // Update material with extracted content and ensure user association
     await db
       .update(materials)
       .set({
@@ -47,7 +57,8 @@ router.post('/process', async (req, res) => {
         word_count: wordCount,
         ai_summary: aiSummary,
         key_concepts: keyConcepts,
-        processing_status: 'completed'
+        processing_status: 'completed',
+        user_id: userId // Ensure the material is associated with the current user
       })
       .where(eq(materials.id, materialId));
 

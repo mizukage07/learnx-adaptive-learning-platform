@@ -8,8 +8,8 @@ const router = Router();
 // Generate flashcards - equivalent to supabase/functions/generate-flashcards
 router.post('/generate', async (req, res) => {
   try {
-    // For now, we'll use a simple user ID approach until auth is properly migrated
-    const { materialId, userId, limit = 6 } = req.body;
+    const { materialId, limit = 6 } = req.body;
+    const userId = req.userId;
     
     if (!materialId) {
       return res.status(400).json({ ok: false, error: 'materialId required' });

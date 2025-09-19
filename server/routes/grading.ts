@@ -8,13 +8,18 @@ const router = Router();
 // Grade response - equivalent to supabase/functions/grade-response
 router.post('/grade', async (req, res) => {
   try {
-    const { questionId, studentResponse, userId } = req.body;
+    const { questionId, studentResponse } = req.body;
+    const userId = req.userId;
 
-    if (!questionId || !userId) {
-      return res.status(400).json({ error: 'questionId and userId are required' });
+    if (!questionId) {
+      return res.status(400).json({ error: 'questionId is required' });
     }
 
-    // Load question
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    // Load question and verify ownership
     const question = await db
       .select()
       .from(questions)
@@ -26,6 +31,11 @@ router.post('/grade', async (req, res) => {
     }
 
     const q = question[0];
+
+    // Verify the user owns this question (or it's anonymous and belongs to current session)
+    if (q.user_id && q.user_id !== userId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
 
     // Compose question object for grading
     const questionObj = {
