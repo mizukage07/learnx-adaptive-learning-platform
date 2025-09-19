@@ -74,31 +74,15 @@ export default function FlashcardsPage() {
       setLoading(true);
       try {
         // MANUAL
-        const { data: manualRows, error: mErr } = await supabase
-          .from("cards")
+        const { data: flashcardData, error: mErr } = await supabase
+          .from("flashcards")
           .select("id, question, answer, subject, course, created_at")
           .order("created_at", { ascending: false });
         if (mErr) throw mErr;
-        setManual(manualRows ?? []);
+        setManual(flashcardData?.manual ?? []);
 
-        // AI (join materials for subject/course/title)
-        const { data: aiRows, error: aErr } = await supabase
-          .from("questions")
-          .select(
-            `
-            id,
-            material_id,
-            question_text,
-            answer_text,
-            difficulty,
-            created_at,
-            materials:material_id ( title, subject, course )
-          `
-          )
-          .eq("created_by", "ai")
-          .order("created_at", { ascending: false });
-        if (aErr) throw aErr;
-        setAi(aiRows ?? []);
+        // AI questions come from the same flashcards endpoint
+        setAi(flashcardData?.ai ?? []);
       } catch (e: any) {
         toast({
           title: "Couldn't load flashcards",
