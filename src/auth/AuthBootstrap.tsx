@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/lib/api";
 
 export default function AuthBootstrap() {
   useEffect(() => {
     (async () => {
       try {
         // Check if we already have a session to avoid unnecessary exchanges
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await apiClient.auth.getSession();
         if (session) return; // already authenticated, nothing to do
 
         const url = new URL(window.location.href);
@@ -29,8 +29,7 @@ export default function AuthBootstrap() {
         // Only attempt exchange if we actually have a code param
         if (code) {
           console.log("🔐 AuthBootstrap: Exchanging code for session...");
-          // ✅ Correct API shape: string parameter
-          const { data, error: exErr } = await supabase.auth.exchangeCodeForSession(code);
+          const { data, error: exErr } = await apiClient.auth.exchangeCodeForSession(code);
           
           if (exErr) {
             console.error("🔐 exchangeCodeForSession failed:", exErr.message);

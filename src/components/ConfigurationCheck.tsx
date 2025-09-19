@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { supabase } from '@/integrations/supabase/client';
+import { apiClient } from '@/lib/api';
 import { 
   Settings, 
   CheckCircle, 
@@ -12,7 +12,8 @@ import {
   ExternalLink,
   Copy,
   Eye,
-  EyeOff
+  EyeOff,
+  RefreshCw
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -35,60 +36,59 @@ export function ConfigurationCheck() {
     
     const configChecks: ConfigItem[] = [
       {
-        name: 'Supabase URL',
-        value: 'https://gelfgbzyujbyhvcbbhck.supabase.co',
+        name: 'API Server',
+        value: process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:3001/api',
         required: true,
         status: 'present',
-        description: 'Supabase project URL'
+        description: 'Backend API server endpoint'
       },
       {
-        name: 'Supabase Anon Key',
-        value: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        name: 'Database',
+        value: 'Neon PostgreSQL',
         required: true,
         status: 'present',
-        description: 'Public API key for client-side operations'
+        description: 'Neon PostgreSQL database connection'
       }
     ];
 
-    // Test if edge functions are configured
+    // Test if API server is accessible
     try {
-      const { data, error } = await supabase.functions.invoke('generate-flashcards', {
-        body: { test: true }
-      });
+      const response = await fetch(`${process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:3001/api'}/health`);
+      const data = await response.json();
       configChecks.push({
-        name: 'Edge Functions',
-        value: 'Deployed',
+        name: 'API Health',
+        value: data.status === 'ok' ? 'Healthy' : 'Unhealthy',
         required: true,
-        status: 'present',
-        description: 'Supabase Edge Functions for AI processing'
+        status: data.status === 'ok' ? 'present' : 'missing',
+        description: 'Backend API server health status'
       });
     } catch (error) {
       configChecks.push({
-        name: 'Edge Functions',
+        name: 'API Health',
         value: null,
         required: true,
         status: 'missing',
-        description: 'Edge functions not accessible'
+        description: 'Backend API server not accessible'
       });
     }
 
-    // Check storage bucket
+    // Check authentication
     try {
-      await supabase.storage.from('materials').list('', { limit: 1 });
+      const { data: { session } } = await apiClient.auth.getSession();
       configChecks.push({
-        name: 'Storage Bucket',
-        value: 'materials',
-        required: true,
+        name: 'Authentication',
+        value: session ? 'Authenticated' : 'Guest',
+        required: false,
         status: 'present',
-        description: 'Storage bucket for uploaded files'
+        description: 'User authentication status'
       });
     } catch (error) {
       configChecks.push({
-        name: 'Storage Bucket',
+        name: 'Authentication',
         value: null,
-        required: true,
+        required: false,
         status: 'missing',
-        description: 'Materials storage bucket not accessible'
+        description: 'Authentication system not accessible'
       });
     }
 

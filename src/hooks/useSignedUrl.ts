@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/lib/api";
 
 export function useSignedUrl(bucket: string | undefined, path: string | undefined, expires = 60 * 30) {
   const [url, setUrl] = useState<string>();
@@ -11,7 +11,7 @@ export function useSignedUrl(bucket: string | undefined, path: string | undefine
       if (!bucket || !path) return;
       
       try {
-        const { data, error } = await supabase.storage
+        const { data, error } = await apiClient.storage
           .from(bucket)
           .createSignedUrl(path, expires);
           
